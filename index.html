@@ -742,6 +742,16 @@ header.hdr-many .brand h1{display:block!important}
 
 #athMine,#athSign,#athRep{display:flex;flex-direction:column;gap:10px}
 .gate .back{align-self:center}
+.se-open{margin-top:6px;align-self:flex-start}
+.rep-card.se{gap:8px}.se-t{font-size:1rem}
+.rep-card.se label{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--muted);font-weight:700}
+.rep-card.se input,.rep-card.se select{padding:9px;border-radius:10px;border:1px solid var(--line);font:inherit;font-size:1rem;color:var(--fg,inherit);background:var(--surface)}
+.se-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.se-ppl{list-style:none;margin:0;padding:0}.se-ppl li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.se-ppl li span{flex:1}.se-tr{flex-direction:row!important;align-items:center;font-weight:600!important}
+.se-x{border:0;background:#fdeceb;color:#b3261e;width:30px;height:30px;border-radius:50%;font-weight:800}
+.se-add{display:flex;gap:6px}.se-add input{flex:1;min-width:0}
+.se-acts{display:flex;gap:8px}.se-acts .btn{flex:1}
 </style>
 </head>
 <body>
@@ -885,7 +895,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 26/11/2026 · מחנה אימונים עם טווח תאריכים</div>
+  <div class="ver">גרסה 28/11/2026 · עריכת דוח אימון</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -2696,7 +2706,7 @@ function repSession(){
   pickBox.hidden=S.length<2;
   if(!ids.includes(REP.sesId)) REP.sesId=ids[0];
   pick.innerHTML=S.map(s=>`<option value="${esc(s.id)}">${esc([s.r0.type||"אימון",s.r0.coach,s.rs.length+" נוכחים"].filter(Boolean).join(" · "))}</option>`).join(""); pick.value=REP.sesId;
-  const {rs,r0}=S.find(s=>s.id===REP.sesId); REP.sesCoach=r0.coach||"";
+  const {rs,r0}=S.find(s=>s.id===REP.sesId); REP.sesCoach=r0.coach||""; REP.sesRows=rs; REP.sesL=L; REP.sesDmy=dmy;
   const reg=[], seen=new Set(); REP.roster.filter(p=>p.loc===L&&activeSub(p.sub)).forEach(p=>{ if(!seen.has(p.name)){ seen.add(p.name); reg.push(p); } });
   const att=rs.slice().sort((a,b)=>a.name.localeCompare(b.name,"he")).map(r=>{
     const ent=REP.roster.find(p=>p.name===r.name&&p.loc===L), tags=[];
@@ -2712,7 +2722,7 @@ function repSession(){
     ...att.map((a,i)=>`${i+1}. ${a.r.name}${a.tags.length?" – "+a.tags.map(t=>t.t).join(", "):""}`));
   if(miss.length) RT.push("",`*לא הגיעו (${miss.length}):*`,...miss.map((p,i)=>`${i+1}. ${p.name}${p.phone?" – "+p.phone:""}`));
   return `<section class="rep-card"><div class="rc-head"><b>${esc(r0.type||"אימון")} · ${esc(L)}</b><span>${esc(dayName(dmy))} ${esc(dmy)}</span></div>
-      <div class="rc-sub">${info.map(esc).join(" · ")}</div></section>
+      <div class="rc-sub">${info.map(esc).join(" · ")}</div>${sesCanEdit(r0)?`<button type="button" class="btn se-open" id="sesEdit">✎ עריכת הדוח</button>`:""}</section>
     <div class="chips"><span class="chip">✅ ${rs.length} נכחו</span><span class="chip">הגיעו ${esc(ofTxt(came,reg.length))}</span>${trials?`<span class="chip blue">${trials} ניסיון</span>`:""}${exc?`<span class="chip amber">${exc} חריגים</span>`:""}${miss.length?`<span class="chip red">${miss.length} לא הגיעו</span>`:""}</div>
     <h2 class="rep-h2">נכחו (${rs.length})</h2>
     <ul class="rc-list">${att.map(a=>`<li>${esc(a.r.name)} <span>${a.phone?telLink(a.phone):""}</span>${a.tags.length?`<div class="tags">${a.tags.map(t=>`<span class="tag ${t.k}">${esc(t.t)}</span>`).join("")}</div>`:""}</li>`).join("")}</ul>
@@ -2727,6 +2737,64 @@ function missMsg(name,r0,L,dmy){
   const first=normName(name).split(" ")[0], when=dmy===dmyOf(todayISO())?"היום":`ב${dayName(dmy)} (${dmy})`;
   return `היי ${first} 👋\nלא ראינו אותך ${when} באימון ${r0.type?r0.type+" ":""}ב${L}. הכל בסדר?\nמחכים לך באימון הבא 💪${r0.coach?"\n"+r0.coach:""}`;
 }
+
+// ================= ✎ edit a training report (28/11/2026) =================
+// Date, place, type, coach, hours and the participants (add / remove / trial). Saved as a corrected report that
+// replaces the old one on the server (same "replaces" path as re-sending a report). Allowed for the report's coach and admins.
+const SE_ADM=["טל שלם","גיא כפתורי","אסף אשכנזי","מורן כפתורי"];
+function sesCanEdit(r0){ const me=normName((typeof coachCred==="function"&&coachCred()&&coachCred().coachName)||coachName()||""); return !!me&&(SE_ADM.includes(me)||normName(r0.coach||"")===me); }
+const SE={p:null,busy:false};
+function sesEditOpen(){
+  const rs=REP.sesRows||[], r0=rs[0]; if(!r0) return;
+  SE.p={id:r0.id,iso:isoOfDmy(r0.date),loc:REP.sesL,type:r0.type||"",coach:r0.coach||"",dur:r0.dur||1,people:rs.map(r=>({name:r.name,sub:r.sub||"",trial:!!r.trial}))};
+  $("repSend").hidden=true; $("repFab").hidden=true; sesEditRender();
+}
+function sesEditRender(){
+  const P=SE.p, types=[...$("ttype").options].map(o=>o.value).filter(Boolean), coaches=[...new Set([...$("coachSel").options].map(o=>o.value).filter(v=>v&&!/^__/.test(v)).concat(P.coach?[P.coach]:[]))];
+  if(P.type&&!types.includes(P.type)) types.unshift(P.type);
+  const names=[...new Set(REP.roster.filter(x=>x.loc===P.loc).map(x=>x.name).concat(REP.roster.map(x=>x.name)))].filter(n=>!P.people.some(p=>p.name===n));
+  const ppl=P.people.slice().sort((a,b)=>a.name.localeCompare(b.name,"he"));
+  $("repOut").innerHTML=`<section class="rep-card se"><b class="se-t">✎ עריכת דוח אימון</b>
+    <div class="se-row"><label>תאריך<input type="date" id="seDate" value="${esc(P.iso)}"></label><label>זמן (שעות)<input type="number" id="seDur" min="0.25" max="12" step="0.25" value="${esc(P.dur)}" inputmode="decimal"></label></div>
+    <label>מקום<select id="seLoc">${cfg.locations.map(l=>`<option${l.name===P.loc?" selected":""}>${esc(l.name)}</option>`).join("")}</select></label>
+    <label>סוג אימון<select id="seType">${types.map(t=>`<option${t===P.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label>
+    <label>מאמן<select id="seCoach">${coaches.map(c=>`<option${c===P.coach?" selected":""}>${esc(c)}</option>`).join("")}</select></label></section>
+    <section class="rep-card se"><b class="se-t">משתתפים (${P.people.length})</b>
+    <ul class="se-ppl">${ppl.map(p=>`<li><span>${esc(p.name)}</span><label class="se-tr"><input type="checkbox" data-tr="${esc(p.name)}"${p.trial?" checked":""}> ניסיון</label><button type="button" class="se-x" data-rm="${esc(p.name)}" aria-label="הסר את ${esc(p.name)}">✕</button></li>`).join("")}</ul>
+    <div class="se-add"><input type="text" id="seAdd" list="seNames" placeholder="הוסף משתתף – שם ושם משפחה" autocomplete="off"><datalist id="seNames">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><button type="button" class="btn" id="seAddGo">+ הוסף</button></div></section>
+    <p class="hint" id="seMsg">השמירה מחליפה את הדוח הקודם בגיליון. הודעות וואטסאפ שכבר נשלחו לא מתעדכנות.</p>
+    <div class="se-acts"><button type="button" class="btn primary" id="seSave">שמור שינויים</button><button type="button" class="btn" id="seCancel">ביטול</button></div>`;
+  const keep=()=>{ P.iso=$("seDate").value||P.iso; P.dur=$("seDur").value; P.loc=$("seLoc").value; P.type=$("seType").value; P.coach=$("seCoach").value; };
+  $("repOut").querySelectorAll("[data-tr]").forEach(c=>c.onchange=()=>{ const p=P.people.find(x=>x.name===c.dataset.tr); if(p) p.trial=c.checked; });
+  $("repOut").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{ keep(); P.people=P.people.filter(x=>x.name!==b.dataset.rm); sesEditRender(); });
+  const add=()=>{ const n=normName($("seAdd").value); if(n.split(" ").length<2){ showToast("הקלד שם פרטי ושם משפחה"); return; } if(P.people.some(p=>p.name===n)){ showToast("כבר ברשימה"); return; }
+    keep(); const ent=REP.roster.find(x=>x.name===n&&x.loc===P.loc)||REP.roster.find(x=>x.name===n);
+    P.people.push({name:n,sub:(ent&&ent.sub)||"",trial:!ent}); sesEditRender(); };
+  $("seAddGo").onclick=add; $("seAdd").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); add(); } });
+  $("seCancel").onclick=()=>{ SE.p=null; runReport(); };
+  $("seSave").onclick=()=>{ keep(); sesEditSave(); };
+}
+async function sesEditSave(){
+  const P=SE.p, msg=t=>{ const m=$("seMsg"); if(m) m.textContent=t; };
+  const dur=Math.round(parseFloat(String(P.dur).replace(",","."))*100)/100;
+  if(!P.iso||!P.loc){ showToast("חסר תאריך או מקום"); return; }
+  if(!(dur>0&&dur<=12)){ showToast("זמן האימון לא תקין"); return; }
+  if(!P.people.length){ showToast("צריך לפחות משתתף אחד בדוח"); return; }
+  if(!navigator.onLine){ showToast("צריך קליטה כדי לשמור את העריכה"); return; }
+  if(SE.busy) return; SE.busy=true; $("seSave").disabled=true; msg("שומר…");
+  const L=cfg.locations.find(l=>l.name===P.loc)||{}, date=dmyOf(P.iso);
+  const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),date,branch:L.branch||"",location:P.loc,type:P.type,coach:P.coach,duration:dur,
+    people:P.people.map(p=>({name:p.name,sub:p.sub||"",trial:!!p.trial})),replaces:P.id,edited:true};
+  const url=scriptUrl(), logged=async id=>{ try{ const x=await jsonp(cb=>`${url}${url.includes("?")?"&":"?"}callback=${cb}&payload=${encodeURIComponent(JSON.stringify({action:"status",id}))}`,15000); return !!(x&&x.logged); }catch(e){ return false; } };
+  try{
+    postReport(r); let ok=false; for(let i=0;i<6&&!ok;i++){ await new Promise(z=>setTimeout(z,3000)); ok=await logged(r.id); }
+    if(!ok){ outboxPut(r); msg("השמירה עוד לא אושרה – היא תישלח שוב אוטומטית."); showToast("השמירה עוד לא אושרה – תישלח שוב אוטומטית"); return; }
+    showToast("✓ הדוח עודכן",true); SE.p=null;
+    $("sesDate").value=P.iso; $("sesLoc").value=P.loc; REP.sesId=r.id;
+    await repLoad(true); runReport(); try{ loadWeekLog(); }catch(e){}
+  } finally { SE.busy=false; const b=$("seSave"); if(b) b.disabled=false; }
+}
+$("repOut").addEventListener("click",e=>{ if(e.target&&e.target.id==="sesEdit") sesEditOpen(); });
 function openSesReport(loc,iso,id){ REP.sesPreset={loc,iso,id}; closeSched&&closeSched(); openReports(); openReport("ses"); }
 
 // 7) training locations: saved per place in the sheet tab "מיקומים"; save from GPS, navigate, share on WhatsApp
