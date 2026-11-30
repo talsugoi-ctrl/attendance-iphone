@@ -751,7 +751,7 @@ header.hdr-many .brand h1{display:block!important}
 .se-ppl li span{flex:1}.se-tr{flex-direction:row!important;align-items:center;font-weight:600!important}
 .se-x{border:0;background:#fdeceb;color:#b3261e;width:30px;height:30px;border-radius:50%;font-weight:800}
 .se-add{display:flex;gap:6px}.se-add input{flex:1;min-width:0}
-.se-arb{margin-top:8px}.se-acts{display:flex;gap:8px}.se-acts .btn{flex:1}
+.se-arb{margin-top:8px}.se-tag{font-style:normal;font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:10px}.se-tag.tr{background:#fff1e6;color:#c2410c}.se-tag.ab{background:#e4f0fb;color:#1f5fa8}.se-acts{display:flex;gap:8px}.se-acts .btn{flex:1}
 </style>
 </head>
 <body>
@@ -895,7 +895,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 30/11/2026 · עריכת דוח: הוספה מ-Arbox</div>
+  <div class="ver">גרסה 30/11/2026 · עריכת דוח: Arbox / ניסיון</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -2761,8 +2761,8 @@ function sesEditRender(){
     <label>סוג אימון<select id="seType">${types.map(t=>`<option${t===P.type?" selected":""}>${esc(t)}</option>`).join("")}</select></label>
     <label>מאמן<select id="seCoach">${coaches.map(c=>`<option${c===P.coach?" selected":""}>${esc(c)}</option>`).join("")}</select></label></section>
     <section class="rep-card se"><b class="se-t">משתתפים (${P.people.length})</b>
-    <ul class="se-ppl">${ppl.map(p=>`<li><span>${esc(p.name)}</span><label class="se-tr"><input type="checkbox" data-tr="${esc(p.name)}"${p.trial?" checked":""}> ניסיון</label><button type="button" class="se-x" data-rm="${esc(p.name)}" aria-label="הסר את ${esc(p.name)}">✕</button></li>`).join("")}</ul>
-    <div class="se-add"><input type="text" id="seAdd" list="seNames" placeholder="הוסף משתתף – שם ושם משפחה" autocomplete="off"><datalist id="seNames">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><button type="button" class="btn" id="seAddGo">+ הוסף</button></div>
+    <ul class="se-ppl">${ppl.map(p=>`<li><span>${esc(p.name)}</span>${p.trial?`<i class="se-tag tr">ניסיון</i>`:`<i class="se-tag ab">Arbox</i>`}<button type="button" class="se-x" data-rm="${esc(p.name)}" aria-label="הסר את ${esc(p.name)}">✕</button></li>`).join("")}</ul>
+    <div class="se-add"><input type="text" id="seAdd" list="seNames" placeholder="שם מלא – משתתף בניסיון" autocomplete="off"><datalist id="seNames">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><button type="button" class="btn" id="seAddGo">+ ניסיון</button></div>
     <div class="arb-add se-arb"><label class="lbl" for="seArbQ">הוספת ספורטאי מ-Arbox</label><input type="search" id="seArbQ" placeholder="חיפוש שם ב-Arbox…" autocomplete="off" enterkeyhint="search"><div class="arb-add-list" id="seArbList"></div></div></section>
     <p class="hint" id="seMsg">השמירה מחליפה את הדוח הקודם בגיליון. הודעות וואטסאפ שכבר נשלחו לא מתעדכנות.</p>
     <div class="se-acts"><button type="button" class="btn primary" id="seSave">שמור שינויים</button><button type="button" class="btn" id="seCancel">ביטול</button></div>`;
@@ -2771,7 +2771,7 @@ function sesEditRender(){
   $("repOut").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{ keep(); P.people=P.people.filter(x=>x.name!==b.dataset.rm); sesEditRender(); });
   const add=()=>{ const n=normName($("seAdd").value); if(n.split(" ").length<2){ showToast("הקלד שם פרטי ושם משפחה"); return; } if(P.people.some(p=>p.name===n)){ showToast("כבר ברשימה"); return; }
     keep(); const ent=REP.roster.find(x=>x.name===n&&x.loc===P.loc)||REP.roster.find(x=>x.name===n);
-    P.people.push({name:n,sub:(ent&&ent.sub)||"",trial:!ent}); sesEditRender(); };
+    P.people.push({name:n,sub:(ent&&ent.sub)||"",trial:true}); sesEditRender(); };   // free-text add = trial; Arbox athletes come from the Arbox search
   // 30/11/2026: add a participant from Arbox (active athletes, any place) – same list as the attendance screen
   const arbRender=()=>{ const box=$("seArbList"), q=normName($("seArbQ").value);
     if(q.length<2){ box.innerHTML=""; return; } if(!ARB.lite){ box.innerHTML=`<p class="hint">טוען מ-Arbox…</p>`; return; }
