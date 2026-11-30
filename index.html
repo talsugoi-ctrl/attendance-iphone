@@ -895,7 +895,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 28/11/2026 · עריכת דוח אימון</div>
+  <div class="ver">גרסה 30/11/2026 · כניסה למאמן גם מקישור מתאמנים</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -3735,6 +3735,10 @@ function gateShow(role,msg){
   $("gBack").hidden=gateOn();
   const lr=store.get(LINK_KEY,"");                 // opened from a coach / athlete link: only that side, no role switch
   $("gRole").hidden=!!lr; if(lr){ gateRole=lr; $("gBack").hidden=true; }
+  // 30/11/2026: a phone locked to the athlete side (opened from an athlete link) can still switch to the coach login
+  let sw=$("gSwitch"); if(!sw){ sw=document.createElement("button"); sw.type="button"; sw.id="gSwitch"; sw.className="linkbtn c"; $("gMsg").after(sw);
+    sw.onclick=()=>{ store.set(LINK_KEY,""); if(coachCred()){ athToCoach(); regApply(); coachVerify(); } else gateShow("coach"); }; }
+  sw.hidden=lr!=="athlete"; sw.textContent=coachCred()?`📋 כניסה כמאמן (${store.get(COACH_KEY,{}).name||""})`:"📋 אני מאמן/ת – כניסה למאמנים";
   gateRender(); $("gMsg").textContent=msg||""; $("gMsg").className="msg";
   gateCoaches();
 }
@@ -3772,6 +3776,7 @@ async function gateCoachGo(){
   } finally { $("gCoachGo").disabled=false; }
 }
 function coachEnter(r){
+  if(store.get(LINK_KEY,"")==="athlete") store.set(LINK_KEY,"");   // a coach login frees the phone from the athlete-only link
   store.set(COACH_KEY,r); if(gateOn()) roleSet({role:"coach",name:r.name}); try{ sessionStorage.setItem("coach-ok","1"); }catch(e){}
   $("gCoachPw").value=""; $("gate").hidden=true; document.body.classList.remove("gated","ath-mode"); $("ath").hidden=true;
   if(r.name&&(!$("coach").value||gateOn())){ $("coach").value=coachFix(r.name); store.set("coach",$("coach").value); coachSync(); }
@@ -3799,7 +3804,7 @@ function athEnter(x){
 }
 function gateLeave(){ $("gate").hidden=true; $("ath").hidden=true; document.body.classList.remove("gated","ath-mode"); }
 // back to attendance (coach): the device stops opening in the athlete area
-function athToCoach(){ const c=store.get(COACH_KEY,null); roleSet({role:"coach",name:(c&&c.name)||store.get("coach","")}); try{ sessionStorage.removeItem("ath-trial"); }catch(e){} gateLeave(); }
+function athToCoach(){ if(store.get(LINK_KEY,"")==="athlete") store.set(LINK_KEY,""); const c=store.get(COACH_KEY,null); roleSet({role:"coach",name:(c&&c.name)||store.get("coach","")}); try{ sessionStorage.removeItem("ath-trial"); }catch(e){} gateLeave(); }
 const coachBackOk=()=>{ let t=false; try{ t=sessionStorage.getItem("ath-trial")==="1"; }catch(e){} return t||!!coachCred(); };
 function regTool(){ $("setup").close(); try{ sessionStorage.setItem("ath-trial","1"); }catch(e){} if(athCred()) athStart(); else gateShow("athlete"); }
 function gateStart(){
