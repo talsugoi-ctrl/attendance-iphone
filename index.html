@@ -840,6 +840,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
         <option value="רכיבת שטח">🚵 רכיבת שטח</option>
         <option value="ריצה">🏃 ריצה</option>
         <option value="משולב">🔁 משולב</option>
+        <option value="מחנה אימונים">⛺ מחנה אימונים</option>
       </select>
     </div>
     <div>
@@ -895,7 +896,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 06/12/2026 · שטח ג'וליס</div>
+  <div class="ver">גרסה 06/12/2026 · סוג אימון: מחנה אימונים</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1075,7 +1076,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
       <div><span class="lbl">לאיזה אימון?</span><div class="mg-ses" id="mlSessions"></div></div>
       <div id="mlNew" hidden class="mg-new">
         <div><label class="lbl" for="mlType">סוג אימון *</label>
-          <select id="mlType" class="tsel"><option value="">בחר…</option><option value="שחייה">🏊 שחייה</option><option value="רכיבת כביש">🚴 רכיבת כביש</option><option value="רכיבת שטח">🚵 רכיבת שטח</option><option value="ריצה">🏃 ריצה</option><option value="משולב">🔁 משולב</option></select></div>
+          <select id="mlType" class="tsel"><option value="">בחר…</option><option value="שחייה">🏊 שחייה</option><option value="רכיבת כביש">🚴 רכיבת כביש</option><option value="רכיבת שטח">🚵 רכיבת שטח</option><option value="ריצה">🏃 ריצה</option><option value="משולב">🔁 משולב</option><option value="מחנה אימונים">⛺ מחנה אימונים</option></select></div>
         <div class="row"><label class="dfield">מאמן<input type="text" id="mlCoach"></label><label class="dfield">שעות<input type="text" id="mlDur" inputmode="decimal" value="1" style="max-width:70px"></label></div>
       </div>
       <div><span class="lbl">מי הגיע? (<span id="mlCount">0</span> נבחרו)</span>
@@ -2051,7 +2052,7 @@ function buildResult(scroll){
   $("resultCard").hidden=false;
   if(scroll) $("resultCard").scrollIntoView({behavior:"smooth",block:"start"});
 }
-const TYPE_ICON={"שחייה":"🏊","רכיבה":"🚴","רכיבת כביש":"🚴","רכיבת שטח":"🚵","ריצה":"🏃","משולב":"🔁"};
+const TYPE_ICON={"שחייה":"🏊","רכיבה":"🚴","רכיבת כביש":"🚴","רכיבת שטח":"🚵","ריצה":"🏃","משולב":"🔁","מחנה אימונים":"⛺"};
 // training types – the same four sports as the Arbox schedule (+ combined). Older reports may still say "רכיבה".
 const TRAIN_TYPES=["שחייה","רכיבת כביש","רכיבת שטח","ריצה"];
 // Arbox schedule / program name → training type (for reading the Arbox schedule later); "" when it names no sport
@@ -2067,7 +2068,7 @@ function arbSessionType(name){
 $("ttype").addEventListener("change",()=>{ $("ttype").classList.toggle("missing",!$("ttype").value); syncResult(); });
 $("confirmBtn").onclick=()=>{
   if(!coachName()){ $("coachSel").classList.add("missing"); showToast("בחר את שם המאמן מהרשימה (או \"הוספה ידנית\")"); $("coachSel").focus(); $("coachSel").scrollIntoView({behavior:"smooth",block:"center"}); return; }
-  if(!$("ttype").value){ $("ttype").classList.add("missing"); showToast("בחר סוג אימון: שחייה, רכיבת כביש, רכיבת שטח, ריצה או משולב"); $("ttype").focus(); $("ttype").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  if(!$("ttype").value){ $("ttype").classList.add("missing"); showToast("בחר סוג אימון: שחייה, רכיבת כביש, רכיבת שטח, ריצה, משולב או מחנה אימונים"); $("ttype").focus(); $("ttype").scrollIntoView({behavior:"smooth",block:"center"}); return; }
   addTrialFromField();          // a trial name typed but not added yet is included
   $("toast").hidden=true;
   buildResult(true);
@@ -2421,7 +2422,7 @@ const SPORT_RX={"שחייה":/שחי/,"רכיבה":/רכיב|אופניים|שט
 function typeCovered(sub,type){
   if(!type) return true;
   const s=String(sub||"");
-  if(/טריאתלון|אישית/.test(s)) return true;
+  if(/טריאתלון|אישית/.test(s)||type==="מחנה אימונים") return true;   // a training camp is not checked against the subscription
   const has=Object.keys(SPORT_RX).filter(k=>SPORT_RX[k].test(s));
   if(!has.length) return true;                   // the subscription doesn't name sports → not flagged
   const t=/רכיב/.test(type)?"רכיבה":type;      // רכיבת כביש / רכיבת שטח / old "רכיבה" → riding
@@ -4278,7 +4279,7 @@ function edForm(r){
   const isNew=!r, rows=ED.rows||[], br=r?r.branch:ED.br;
   const areas=[...new Set(rows.filter(x=>x.branch===br).map(x=>x.area).filter(Boolean))];
   const places=cfg.locations.filter(l=>(l.branch||"")===br).map(l=>l.name);
-  const types=["שחייה","רכיבת כביש","רכיבת שטח","ריצה","משולב"]; const days=new Set([r?DAYS_FULL.findIndex(n=>String(r.day).includes(n)):ED.day]);
+  const types=["שחייה","רכיבת כביש","רכיבת שטח","ריצה","משולב","מחנה אימונים"]; const days=new Set([r?DAYS_FULL.findIndex(n=>String(r.day).includes(n)):ED.day]);
   const v=r||{start:"",end:"",name:"",type:"",area:"",place:"",coach:"",cap:"",open:true,note:""};
   const ov=sheetOpen(`<h2>${isNew?"אימון חדש":"עריכת אימון"} · מרחב ${esc(br)}</h2>
     <div class="ff"><span class="lbl">${isNew?"ימים (אפשר לבחור כמה)":"יום"}</span><div class="wk7" id="efDays">${DAY_SH.map((d,i)=>`<button type="button" data-d="${i}" class="${days.has(i)?"on":""}">${d}</button>`).join("")}</div></div>
