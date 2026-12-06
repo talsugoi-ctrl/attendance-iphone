@@ -333,6 +333,9 @@ body.rep-open{overflow:hidden}
 .dur{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dur input{width:90px;text-align:center;font:inherit;font-variant-numeric:tabular-nums;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 .dur .btn{width:44px;padding:10px 0;font-size:1.2rem}
+.camp-d{display:flex;gap:10px;flex-wrap:wrap}.camp-d label{flex:1;min-width:130px;font-size:.85rem;color:var(--muted)}.camp-d input{display:block;width:100%;margin-top:4px;font:inherit;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.camp-t{width:100%;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}.camp-t th,.camp-t td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}.camp-t td:last-child,.camp-t th:last-child{text-align:left;width:120px}
+.camp-t input{width:80px;text-align:center;font:inherit;padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}.camp-t tfoot th{border-bottom:0;font-weight:700}
 textarea.msg{width:100%;min-height:220px;resize:vertical;font:inherit;line-height:1.5;margin:0;background:var(--bg);color:var(--fg);border:1px dashed var(--line);border-radius:10px;padding:12px}
 textarea.msg:focus{border-style:solid;border-color:var(--accent);outline:none}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--fg);width:min(560px,calc(100% - 24px));padding:16px}
@@ -852,6 +855,11 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
         <span class="hint" id="durText">שעה</span>
       </div>
     </div>
+    <div id="campBox" hidden>
+      <span class="lbl">⛺ מחנה אימונים – תאריכים ושעות</span>
+      <div class="camp-d"><label>תאריך התחלה<input type="date" id="campFrom"></label><label>תאריך סיום<input type="date" id="campTo"></label></div>
+      <table class="camp-t"><thead><tr><th>תאריך</th><th>שעות ביום</th></tr></thead><tbody id="campRows"></tbody><tfoot><tr><th>סה״כ שעות</th><th id="campTot">0</th></tr></tfoot></table>
+    </div>
     <div>
       <span class="lbl">מקום האימון</span>
       <div id="locs" class="branches" role="group" aria-label="מקום האימון"></div>
@@ -896,7 +904,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 06/12/2026 · סוג אימון: מחנה אימונים</div>
+  <div class="ver">גרסה 06/12/2026 · מחנה אימונים: תאריכים ושעות לכל יום</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1834,7 +1842,7 @@ function updateCount(){
 }
 // the list changed after the message was built → rebuild it, so nobody is left out of WhatsApp or the report
 let msgEdited=false, builtSig="";
-function listSig(){ return [current, trainingDate(), $("ttype").value, ...[...selected].sort()].join("|"); }
+function listSig(){ return [current, trainingDate(), $("ttype").value, isCamp()?JSON.stringify(campDays()):"", ...[...selected].sort()].join("|"); }
 function syncResult(){
   if($("resultCard").hidden||current==null) return;
   if(!selected.size){ $("resultCard").hidden=true; return; }
@@ -1933,14 +1941,18 @@ function buildMessage(){
   const nTrial=chosen.filter(p=>p.trial).length;
   const nOver=chosen.filter(p=>overInfo(p)).length;
   const total=`*סה״כ נכחו: ${chosen.length} משתתפים*`+(nTrial?`\n(מתוכם ${nTrial} באימון ניסיון)`:"")+(nOver?`\n📍 = עבר/ה את המכסה השבועית (${nOver})`:"");
+  if(isCamp()){ const days=campDays().filter(x=>+x.dur>0);
+    return `*נוכחות מחנה אימונים – ${loc}*\n📅 ${fmtDate(days[0].iso)} – ${fmtDate(days[days.length-1].iso)}\n⛺ סוג אימון: ${CAMP}\n👤 מאמן: ${coachName()}\n⏱️ שעות לפי יום:\n${days.map(x=>`   • ${fmtDate(x.iso)}: ${x.dur} ש׳`).join("\n")}\n*סה״כ ${campTotal()} שעות ב-${days.length} ימים*\n\n${lines.join("\n")}\n\n${total}`; }
   return `*נוכחות אימון – ${loc}*\n📅 ${fmtDate(trainingDate())}\n${TYPE_ICON[$("ttype").value]||"🏅"} סוג אימון: ${$("ttype").value}\n👤 מאמן: ${coachName()}\n⏱️ זמן אימון מתוכנן: ${durWords(durHours())}${durHours()%1||durHours()>3?` (${durHours()} ש׳)`:""}\n\n${lines.join("\n")}\n\n${total}`;
 }
 let report=null, answer=null;   // answer: null = not asked yet for this report
 function scriptUrl(){ return (cfg.scriptUrl||DEFAULTS.scriptUrl||"").trim(); }
 function makeReport(){
   const L=cfg.locations[current];
-  return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), date:dmyOf(trainingDate()), branch:L.branch||"", location:L.name,
+  const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), date:dmyOf(trainingDate()), branch:L.branch||"", location:L.name,
     type:$("ttype").value, coach:coachName(), duration:durHours(), people:allPeople().filter(p=>selected.has(p.name)).map(p=>({name:p.name,sub:p.sub||"",trial:!!p.trial}))};
+  if(isCamp()){ const days=campDays().filter(x=>+x.dur>0); r.camp=days.map(x=>({date:dmyOf(x.iso),dur:+x.dur})); if(days.length) r.date=dmyOf(days[0].iso); r.duration=campTotal(); }
+  return r;
 }
 function sync(t,cls,retry){
   const el=$("syncStatus"); el.hidden=false; el.className="sync"+(cls?" "+cls:""); el.textContent=t;
@@ -1984,6 +1996,13 @@ setInterval(()=>{ if(outbox().length) flushOutbox(); },60000);
 setTimeout(()=>{ netBar(); flushOutbox(); },2500);
 function sendLog(){
   const url=scriptUrl(); if(!url||!report) return;
+  if(report.camp){ const R=report, subs=campReports(R); subs.forEach(outboxPut);
+    if(!navigator.onLine){ sync(`📴 אין קליטה – ${subs.length} ימי המחנה נשמרו בטלפון וישלחו אוטומטית כשתחזור קליטה.`); return; }
+    sync(`מעדכן את המערכת של מורן… (${subs.length} ימים)`);
+    flushOutbox().then(()=>{ const left=outbox().filter(x=>x.campOf===R.id).length;
+      if(!left){ R.done=true; sync(`המערכת של מורן עודכנה ✓ (מחנה אימונים: ${subs.length} ימים, ${R.people.length} משתתפים)`,"ok"); }
+      else sync(`📴 ${left} מתוך ${subs.length} ימים עדיין לא נשלחו. הם שמורים בטלפון וישלחו שוב אוטומטית.`,"err",true); });
+    return; }
   outboxPut(report);                                   // kept until the sheet confirms it
   if(!navigator.onLine){ sync("📴 אין קליטה – הדיווח נשמר בטלפון וישלח אוטומטית למערכת של מורן כשתחזור קליטה (כשהאפליקציה פתוחה)."); return; }
   sync("מעדכן את המערכת של מורן…");
@@ -1991,7 +2010,7 @@ function sendLog(){
   tries=0; clearTimeout(verifyT); verifyT=setTimeout(verifyLog,3500);
 }
 async function verifyLog(){
-  if(!report||answer!==true) return;
+  if(!report||answer!==true||report.camp) return;
   const url=scriptUrl();
   try{
     const r=await jsonp(cb=>`${url}${url.includes("?")?"&":"?"}callback=${cb}&payload=${encodeURIComponent(JSON.stringify({action:"status",id:report.id}))}`,15000);
@@ -2045,7 +2064,8 @@ function buildResult(scroll){
   const prev=report, prevSent=answer===true;
   report=makeReport(); answer=null;
   // same training already written to Moran's system → the new report replaces that one (not other groups)
-  if(prev&&prevSent&&prev.date===report.date&&prev.location===report.location) report.replaces=prev.replaces&&!prev.done?prev.replaces:prev.id; clearTimeout(verifyT); $("syncStatus").hidden=true;
+  if(report.camp){ if(prev&&prevSent&&prev.camp&&prev.location===report.location) report.campPrev=prev.camp.map((d,i)=>({date:d.date,id:prev.id+"-"+(i+1)})); }
+  else if(prev&&prevSent&&prev.date===report.date&&prev.location===report.location) report.replaces=prev.replaces&&!prev.done?prev.replaces:prev.id; clearTimeout(verifyT); $("syncStatus").hidden=true;
   const m=buildMessage();
   $("msg").value=m; msgEdited=false; $("staleNote").hidden=true; builtSig=listSig();
   setWaButtons(m);
@@ -2065,10 +2085,37 @@ function arbSessionType(name){
   if(/טריאתלון|משולב/.test(n)) return "משולב";
   return "";
 }
-$("ttype").addEventListener("change",()=>{ $("ttype").classList.toggle("missing",!$("ttype").value); syncResult(); });
+$("ttype").addEventListener("change",()=>{ $("ttype").classList.toggle("missing",!$("ttype").value); campToggle(); syncResult(); });
+// ---------- training camp: a start and end date, hours for every day; sent to the system as one report per day ----------
+const CAMP="מחנה אימונים", campHours={};
+const isCamp=()=>$("ttype").value===CAMP;
+function campDays(){
+  const f=$("campFrom").value, t=$("campTo").value||f; if(!/^\d{4}-\d{2}-\d{2}$/.test(f)||t<f) return [];
+  const out=[], d=new Date(f+"T12:00:00"), end=new Date(t+"T12:00:00"), p=n=>String(n).padStart(2,"0");
+  while(d<=end&&out.length<21){ const iso=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; out.push({iso,dur:campHours[iso]!=null?campHours[iso]:durHours()}); d.setDate(d.getDate()+1); }
+  return out;
+}
+const campTotal=()=>Math.round(campDays().reduce((a,x)=>a+(+x.dur||0),0)*100)/100;
+function campRender(){
+  const days=campDays();
+  $("campRows").innerHTML=days.length?days.map(x=>`<tr><td>${fmtDate(x.iso)}</td><td><input type="number" min="0" max="12" step="0.25" inputmode="decimal" value="${x.dur}" data-iso="${x.iso}" aria-label="שעות ב-${fmtDate(x.iso)}"></td></tr>`).join(""):`<tr><td colspan="2" class="muted">בחר תאריך התחלה ותאריך סיום</td></tr>`;
+  $("campTot").textContent=campTotal();
+}
+function campToggle(){
+  const on=isCamp(); $("campBox").hidden=!on; $("date").parentElement.hidden=on; $("dur").closest(".dur").parentElement.hidden=on;
+  if(on){ if(!$("campFrom").value) $("campFrom").value=trainingDate(); if(!$("campTo").value||$("campTo").value<$("campFrom").value) $("campTo").value=$("campFrom").value; campRender(); }
+}
+$("campFrom").addEventListener("change",()=>{ const f=$("campFrom").value; if(f){ $("date").value=f; if(!$("campTo").value||$("campTo").value<f) $("campTo").value=f; } campRender(); syncResult(); });
+$("campTo").addEventListener("change",()=>{ if($("campTo").value&&$("campTo").value<$("campFrom").value){ showToast("תאריך הסיום לפני תאריך ההתחלה"); $("campTo").value=$("campFrom").value; } campRender(); syncResult(); });
+$("campRows").addEventListener("input",e=>{ const i=e.target.closest("input[data-iso]"); if(!i) return; const v=parseFloat(String(i.value).replace(",",".")); campHours[i.dataset.iso]=isFinite(v)&&v>=0?Math.min(12,v):0; $("campTot").textContent=campTotal(); syncResult(); });
+function campReports(r){   // one report per camp day, each with its own date and hours
+  return r.camp.map((d,i)=>{ const o=Object.assign({},r,{id:r.id+"-"+(i+1),date:d.date,duration:d.dur,campOf:r.id}); delete o.camp; delete o.campPrev; delete o.replaces;
+    const old=(r.campPrev||[]).find(x=>x.date===d.date); if(old) o.replaces=old.id; return o; }).filter(o=>o.duration>0);
+}
 $("confirmBtn").onclick=()=>{
   if(!coachName()){ $("coachSel").classList.add("missing"); showToast("בחר את שם המאמן מהרשימה (או \"הוספה ידנית\")"); $("coachSel").focus(); $("coachSel").scrollIntoView({behavior:"smooth",block:"center"}); return; }
   if(!$("ttype").value){ $("ttype").classList.add("missing"); showToast("בחר סוג אימון: שחייה, רכיבת כביש, רכיבת שטח, ריצה, משולב או מחנה אימונים"); $("ttype").focus(); $("ttype").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  if(isCamp()&&!campTotal()){ showToast("במחנה אימונים: בחר תאריך התחלה וסיום ומלא שעות לכל יום"); $("campBox").scrollIntoView({behavior:"smooth",block:"center"}); return; }
   addTrialFromField();          // a trial name typed but not added yet is included
   $("toast").hidden=true;
   buildResult(true);
