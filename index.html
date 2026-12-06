@@ -63,6 +63,9 @@ input[type=date],input[type=text],input[type=url],input[type=search],input[type=
 .locs{display:flex;flex-wrap:wrap;gap:8px}
 .loc{font:600 .95rem var(--body);padding:9px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--chip);color:var(--fg);cursor:pointer}
 .loc[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.cbr{position:relative}.cbr-btn{width:100%;text-align:right;font:inherit;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}.cbr-btn::after{content:"▾";float:left;color:var(--muted)}
+.cbr-pan{margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--card,var(--bg));padding:6px;max-height:300px;overflow:auto}.cbr-pan label{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:8px;cursor:pointer}.cbr-pan label:hover{background:var(--chip)}.cbr-pan input{width:20px;height:20px}
+.tag.cbr-t{background:var(--chip);color:var(--muted)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row > input{flex:1;min-width:0}
 .btn{font:700 .95rem var(--body);padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
@@ -904,7 +907,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 06/12/2026 · מחנה אימונים: תאריכים ושעות לכל יום</div>
+  <div class="ver">גרסה 06/12/2026 · מחנה אימונים: בחירת מרחבים</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1411,8 +1414,38 @@ function fmtDate(v){
 }
 
 // ---------- locations ----------
+// training camp: the coach picks one or more מרחבים (not a place); the list = everyone in all their places
+let campBranches=[], campOpen=false, campLoadSeq=0;
+function renderCampBranches(box){
+  const hidden=cfg.hiddenBranches||[], all=[...new Set(cfg.locations.map(l=>l.branch||"").filter(b=>b&&!hidden.includes(b)))];
+  const w=document.createElement("div"); w.className="cbr";
+  const btn=document.createElement("button"); btn.type="button"; btn.className="cbr-btn"; btn.setAttribute("aria-expanded",String(campOpen));
+  btn.textContent=campBranches.length?campBranches.map(b=>"מרחב "+b).join(", "):"בחר מרחבים למחנה…";
+  btn.onclick=()=>{ campOpen=!campOpen; renderLocs(); };
+  w.appendChild(btn);
+  if(campOpen){ const pan=document.createElement("div"); pan.className="cbr-pan";
+    all.forEach(b=>{ const lab=document.createElement("label"), cb=document.createElement("input"); cb.type="checkbox"; cb.checked=campBranches.includes(b);
+      cb.onchange=()=>{ campBranches=cb.checked?campBranches.concat([b]):campBranches.filter(x=>x!==b); campBranches.sort((x,y)=>all.indexOf(x)-all.indexOf(y)); btn.textContent=campBranches.length?campBranches.map(x=>"מרחב "+x).join(", "):"בחר מרחבים למחנה…"; loadCampPeople(); };
+      lab.append(cb,document.createTextNode("מרחב "+b)); pan.appendChild(lab); });
+    const ok=document.createElement("button"); ok.type="button"; ok.className="btn"; ok.style.cssText="width:100%;margin-top:6px"; ok.textContent="סגור"; ok.onclick=()=>{ campOpen=false; renderLocs(); };
+    pan.appendChild(ok); w.appendChild(pan); }
+  box.appendChild(w);
+}
+async function loadCampPeople(){
+  const seq=++campLoadSeq, keep=new Set(selected), locs=cfg.locations.map((l,i)=>i).filter(i=>campBranches.includes(cfg.locations[i].branch||""));
+  if(!locs.length){ current=null; people=[]; selected.clear(); [...keep].forEach(n=>trials.includes(n)&&selected.add(n)); $("roster").innerHTML=""; $("resultCard").hidden=true; setStatus("בחר מרחב אחד או יותר כדי לטעון את רשימת הספורטאים."); updateCount(); return; }
+  const m=new Map();
+  for(const i of locs){ if(seq!==campLoadSeq) return; current=i;
+    try{ await loadPeople(); }catch(e){}
+    if(seq!==campLoadSeq) return;
+    const br=cfg.locations[i].branch||""; people.forEach(p=>{ const o=m.get(p.name); if(o){ if(!o.campBr.includes(br)) o.campBr.push(br); } else m.set(p.name,Object.assign({},p,{campBr:[br]})); }); }
+  current=locs[0]; people=[...m.values()].sort((a,b)=>a.name.localeCompare(b.name,"he"));
+  keep.forEach(n=>{ if(people.some(p=>p.name===n)||trials.includes(n)) selected.add(n); });
+  setStatus(`${people.length} ספורטאים · מחנה אימונים · ${campBranches.map(b=>"מרחב "+b).join(", ")}`); renderRoster(); updateCount(); syncResult();
+}
 function renderLocs(){
   const box=$("locs"); box.innerHTML="";
+  if(isCamp()){ renderCampBranches(box); return; }
   const groups=new Map();
   const hidden=cfg.hiddenBranches||[];
   cfg.locations.forEach((l,i)=>{const k=l.branch||"";if(hidden.includes(k))return;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i);});
@@ -1791,6 +1824,7 @@ function renderRoster(){
     };
     const nm=document.createElement("span"); nm.className="nm"; nm.textContent=p.name;
     if(p.trial){const t=document.createElement("span");t.className="tag";t.textContent="ניסיון";nm.appendChild(t);}
+    if(p.campBr&&campBranches.length>1){const t=document.createElement("span");t.className="tag cbr-t";t.textContent=p.campBr.join(", ");nm.appendChild(t);}
     if(p.guest){const t=document.createElement("span");t.className="tag guest";t.textContent="נוסף לאימון";nm.appendChild(t);}
     if(p.sheet){const t=document.createElement("span");t.className="tag sh";t.textContent="גיליון";t.title="עדיין לא ב-Arbox – רשום/ה בלשונית C3US בגיליון";nm.appendChild(t);}
     if(p.arbox){const t=document.createElement("span");t.className="tag arb";t.textContent="Arbox";t.title="הפרטים נלקחו מ-Arbox";t.setAttribute("aria-label","מ-Arbox");nm.appendChild(t);}
@@ -1842,7 +1876,7 @@ function updateCount(){
 }
 // the list changed after the message was built → rebuild it, so nobody is left out of WhatsApp or the report
 let msgEdited=false, builtSig="";
-function listSig(){ return [current, trainingDate(), $("ttype").value, isCamp()?JSON.stringify(campDays()):"", ...[...selected].sort()].join("|"); }
+function listSig(){ return [current, trainingDate(), $("ttype").value, isCamp()?JSON.stringify(campDays())+campBranches.join(","):"", ...[...selected].sort()].join("|"); }
 function syncResult(){
   if($("resultCard").hidden||current==null) return;
   if(!selected.size){ $("resultCard").hidden=true; return; }
@@ -1941,7 +1975,7 @@ function buildMessage(){
   const nTrial=chosen.filter(p=>p.trial).length;
   const nOver=chosen.filter(p=>overInfo(p)).length;
   const total=`*סה״כ נכחו: ${chosen.length} משתתפים*`+(nTrial?`\n(מתוכם ${nTrial} באימון ניסיון)`:"")+(nOver?`\n📍 = עבר/ה את המכסה השבועית (${nOver})`:"");
-  if(isCamp()){ const days=campDays().filter(x=>+x.dur>0);
+  if(isCamp()){ const days=campDays().filter(x=>+x.dur>0), loc=campBranches.map(b=>"מרחב "+b).join(", ");
     return `*נוכחות מחנה אימונים – ${loc}*\n📅 ${fmtDate(days[0].iso)} – ${fmtDate(days[days.length-1].iso)}\n⛺ סוג אימון: ${CAMP}\n👤 מאמן: ${coachName()}\n⏱️ שעות לפי יום:\n${days.map(x=>`   • ${fmtDate(x.iso)}: ${x.dur} ש׳`).join("\n")}\n*סה״כ ${campTotal()} שעות ב-${days.length} ימים*\n\n${lines.join("\n")}\n\n${total}`; }
   return `*נוכחות אימון – ${loc}*\n📅 ${fmtDate(trainingDate())}\n${TYPE_ICON[$("ttype").value]||"🏅"} סוג אימון: ${$("ttype").value}\n👤 מאמן: ${coachName()}\n⏱️ זמן אימון מתוכנן: ${durWords(durHours())}${durHours()%1||durHours()>3?` (${durHours()} ש׳)`:""}\n\n${lines.join("\n")}\n\n${total}`;
 }
@@ -1951,7 +1985,7 @@ function makeReport(){
   const L=cfg.locations[current];
   const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), date:dmyOf(trainingDate()), branch:L.branch||"", location:L.name,
     type:$("ttype").value, coach:coachName(), duration:durHours(), people:allPeople().filter(p=>selected.has(p.name)).map(p=>({name:p.name,sub:p.sub||"",trial:!!p.trial}))};
-  if(isCamp()){ const days=campDays().filter(x=>+x.dur>0); r.camp=days.map(x=>({date:dmyOf(x.iso),dur:+x.dur})); if(days.length) r.date=dmyOf(days[0].iso); r.duration=campTotal(); }
+  if(isCamp()){ const days=campDays().filter(x=>+x.dur>0); r.camp=days.map(x=>({date:dmyOf(x.iso),dur:+x.dur})); r.location=CAMP; r.branch=campBranches.join(", "); if(days.length) r.date=dmyOf(days[0].iso); r.duration=campTotal(); }
   return r;
 }
 function sync(t,cls,retry){
@@ -2088,7 +2122,7 @@ function arbSessionType(name){
 $("ttype").addEventListener("change",()=>{ $("ttype").classList.toggle("missing",!$("ttype").value); campToggle(); syncResult(); });
 // ---------- training camp: a start and end date, hours for every day; sent to the system as one report per day ----------
 const CAMP="מחנה אימונים", campHours={};
-const isCamp=()=>$("ttype").value===CAMP;
+function isCamp(){ return $("ttype").value==="מחנה אימונים"; }
 function campDays(){
   const f=$("campFrom").value, t=$("campTo").value||f; if(!/^\d{4}-\d{2}-\d{2}$/.test(f)||t<f) return [];
   const out=[], d=new Date(f+"T12:00:00"), end=new Date(t+"T12:00:00"), p=n=>String(n).padStart(2,"0");
@@ -2101,8 +2135,12 @@ function campRender(){
   $("campRows").innerHTML=days.length?days.map(x=>`<tr><td>${fmtDate(x.iso)}</td><td><input type="number" min="0" max="12" step="0.25" inputmode="decimal" value="${x.dur}" data-iso="${x.iso}" aria-label="שעות ב-${fmtDate(x.iso)}"></td></tr>`).join(""):`<tr><td colspan="2" class="muted">בחר תאריך התחלה ותאריך סיום</td></tr>`;
   $("campTot").textContent=campTotal();
 }
+let campWas=false;
 function campToggle(){
-  const on=isCamp(); $("campBox").hidden=!on; $("date").parentElement.hidden=on; $("dur").closest(".dur").parentElement.hidden=on;
+  const on=isCamp(); $("campBox").hidden=!on;
+  if(on!==campWas){ campWas=on; campOpen=on&&!campBranches.length; current=null; trials=[]; guests=[]; selected.clear(); people=[]; $("roster").innerHTML=""; $("resultCard").hidden=true; updateCount();
+    $("locs").previousElementSibling.textContent=on?"מרחבים (אפשר לבחור כמה)":"מקום האימון";
+    renderLocs(); if(on&&campBranches.length) loadCampPeople(); else setStatus(on?"בחר מרחב אחד או יותר כדי לטעון את רשימת הספורטאים.":"בחר מקום אימון כדי לטעון את רשימת הנרשמים."); } $("date").parentElement.hidden=on; $("dur").closest(".dur").parentElement.hidden=on;
   if(on){ if(!$("campFrom").value) $("campFrom").value=trainingDate(); if(!$("campTo").value||$("campTo").value<$("campFrom").value) $("campTo").value=$("campFrom").value; campRender(); }
 }
 $("campFrom").addEventListener("change",()=>{ const f=$("campFrom").value; if(f){ $("date").value=f; if(!$("campTo").value||$("campTo").value<f) $("campTo").value=f; } campRender(); syncResult(); });
@@ -2115,6 +2153,7 @@ function campReports(r){   // one report per camp day, each with its own date an
 $("confirmBtn").onclick=()=>{
   if(!coachName()){ $("coachSel").classList.add("missing"); showToast("בחר את שם המאמן מהרשימה (או \"הוספה ידנית\")"); $("coachSel").focus(); $("coachSel").scrollIntoView({behavior:"smooth",block:"center"}); return; }
   if(!$("ttype").value){ $("ttype").classList.add("missing"); showToast("בחר סוג אימון: שחייה, רכיבת כביש, רכיבת שטח, ריצה, משולב או מחנה אימונים"); $("ttype").focus(); $("ttype").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  if(isCamp()&&!campBranches.length){ showToast("במחנה אימונים: בחר מרחב אחד או יותר"); campOpen=true; renderLocs(); return; }
   if(isCamp()&&!campTotal()){ showToast("במחנה אימונים: בחר תאריך התחלה וסיום ומלא שעות לכל יום"); $("campBox").scrollIntoView({behavior:"smooth",block:"center"}); return; }
   addTrialFromField();          // a trial name typed but not added yet is included
   $("toast").hidden=true;
@@ -2254,7 +2293,7 @@ $("saveSetup").onclick=()=>{
   current=null;
   if(prevLoc){ const k=cfg.locations.findIndex(l=>l.name===prevLoc.name&&l.branch===prevLoc.branch); if(k>=0&&!cfg.hiddenBranches.includes(cfg.locations[k].branch||"")) current=k; }
   if(current==null){ trials=[]; guests=[]; selected.clear(); people=[]; $("roster").innerHTML=""; $("resultCard").hidden=true; setStatus("בחר מקום אימון כדי לטעון את רשימת הנרשמים."); updateCount(); }
-  renderLocs(); if(current!=null) loadPeople();
+  renderLocs(); if(isCamp()) loadCampPeople(); else if(current!=null) loadPeople();
 };
 
 renderLocs();
