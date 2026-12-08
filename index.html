@@ -908,7 +908,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 08/12/2026 · 🎂 ימי הולדת בנוכחות</div>
+  <div class="ver">גרסה 08/12/2026 · 🎂 ימי הולדת בנוכחות (תיקון)</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1813,7 +1813,7 @@ function allPeople(){return people.concat(guests.filter(g=>!people.some(p=>p.nam
 // ---------- birthdays: athletes whose birthday falls on the training day (names only, from Arbox via the coach login) ----------
 const BDAY={md:"",ids:new Set(),names:new Set(),told:""};
 const isBd=p=>!p.trial&&(BDAY.ids.has(String(p.arbox||""))||BDAY.names.has(normName(p.name)));
-async function bdLoad(){
+async function bdayLoad(){
   if(typeof isCamp==="function"&&isCamp()) return; const md=trainingDate().slice(5); if(BDAY.md===md||!scriptUrl()) return;
   BDAY.md=md; BDAY.ids=new Set(); BDAY.names=new Set();
   try{ const r=await scriptCall({action:"coachBdays",md}); if(BDAY.md!==md) return;
@@ -1827,7 +1827,7 @@ function bdTell(){
   showToast(`🎂 יום הולדת היום ל${who.join(", ")}! אל תשכח/י לאחל מזל טוב`,true);
 }
 function renderRoster(){
-  bdLoad();
+  bdayLoad();   // (bdLoad is the name of the birthdays report loader further down)
   const q=$("q").value.trim();
   const ul=$("roster"); ul.innerHTML="";
   allPeople().filter(p=>!q||p.name.includes(q)).forEach(p=>{
