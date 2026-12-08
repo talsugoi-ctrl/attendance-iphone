@@ -907,7 +907,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 06/12/2026 · מחנה אימונים: בחירת מרחבים</div>
+  <div class="ver">גרסה 08/12/2026 · אימון נוסף באותו יום לא מחליף את הקודם</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -2097,9 +2097,10 @@ $("askBox").addEventListener("click",e=>{ if(e.target===$("askBox")) closeAsk();
 function buildResult(scroll){
   const prev=report, prevSent=answer===true;
   report=makeReport(); answer=null;
-  // same training already written to Moran's system → the new report replaces that one (not other groups)
+  // same training already written to Moran's system → the new report replaces that one (not other groups).
+  // Same training = same date, place, training type and coach: a swim after a ride at the same place that day is a NEW report (08/12: Robert's 01/12 ride was lost this way)
   if(report.camp){ if(prev&&prevSent&&prev.camp&&prev.location===report.location) report.campPrev=prev.camp.map((d,i)=>({date:d.date,id:prev.id+"-"+(i+1)})); }
-  else if(prev&&prevSent&&prev.date===report.date&&prev.location===report.location) report.replaces=prev.replaces&&!prev.done?prev.replaces:prev.id; clearTimeout(verifyT); $("syncStatus").hidden=true;
+  else if(prev&&prevSent&&prev.date===report.date&&prev.location===report.location&&prev.type===report.type&&prev.coach===report.coach) report.replaces=prev.replaces&&!prev.done?prev.replaces:prev.id; clearTimeout(verifyT); $("syncStatus").hidden=true;
   const m=buildMessage();
   $("msg").value=m; msgEdited=false; $("staleNote").hidden=true; builtSig=listSig();
   setWaButtons(m);
