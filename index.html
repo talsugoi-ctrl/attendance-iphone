@@ -434,6 +434,8 @@ body.gated .wrap,body.gated .bar,body.ath-mode .wrap,body.ath-mode .bar{display:
 .ring i{width:46px;height:46px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font:800 .95rem var(--display);font-style:normal}
 .qrow{display:flex;gap:12px;align-items:center}
 .ses{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 12px}
+.ses.hl{outline:3px solid var(--accent);outline-offset:2px;animation:sesHl 1.2s ease-in-out 3}@keyframes sesHl{50%{outline-color:transparent}}
+.sch-acts .lk,.sch-item>.lk{font-size:.85rem;padding:6px 10px}
 .ses .tm{font:800 1.02rem var(--display);width:54px;text-align:center;flex:none}.ses .tm small{display:block;font:600 .74rem var(--body);color:var(--muted)}
 .ses .nm{flex:1;min-width:0}.ses .nm b{display:block;font-size:.97rem}.ses .nm small{color:var(--muted);font-size:.8rem}
 .ses.cx{opacity:.6}.ses.cx b{text-decoration:line-through}
@@ -908,7 +910,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 10/12/2026 · ספורטאי פולג מהגיליון</div>
+  <div class="ver">גרסה 13/12/2026 · 🔗 קישור להרשמה לאימון</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -3225,14 +3227,39 @@ function schRender(){
       return `<div class="sch-item${x.cancelled?" cancel":""}"><div class="tm">${esc(x.start)}<small>${esc(x.end)}</small></div>
         <div class="nm"><b>${TYPE_ICON[x.type]||"🏅"} ${esc(x.name||x.type||"אימון")}${x.arbox?'<span class="src">Arbox</span>':""}</b>
         <small>${[x.area,x.type&&x.name&&!x.name.includes(x.type)?x.type:"",x.coach?"מאמן: "+x.coach:"",x.cancelled?"בוטל":"",x.note].filter(Boolean).map(esc).join(" · ")}</small></div>
-        ${k===0&&!x.cancelled?`<span class="sch-acts"><button type="button" class="btn primary go" data-i="${id}">סמן נוכחות</button><button type="button" class="btn rp" data-i="${id}">📋 דוח</button></span>`:""}</div>`; }).join("");
+        ${!x.cancelled&&(k===0||(!x.arbox&&x.start))?`<span class="sch-acts">${k===0?`<button type="button" class="btn primary go" data-i="${id}">סמן נוכחות</button><button type="button" class="btn rp" data-i="${id}">📋 דוח</button>`:""}${!x.arbox&&x.start?`<button type="button" class="btn lk" data-i="${id}" data-d="${esc(dmyK)}" title="קישור להרשמה לאימון הזה – לשליחה לספורטאים">🔗 קישור להרשמה</button>`:""}</span>`:""}</div>`; }).join("");
   }
   $("schedOut").innerHTML=html||`<div class="rep-empty">אין אימונים השבוע.</div>`;
   $("schedOut").querySelectorAll(".go").forEach(b=>b.onclick=()=>schUse(all[+b.dataset.i]));
+  $("schedOut").querySelectorAll(".lk").forEach(b=>b.onclick=()=>schShareLink(all[+b.dataset.i],b.dataset.d));
   $("schedOut").querySelectorAll(".rp").forEach(b=>b.onclick=()=>{ const x=all[+b.dataset.i], want=x.place||x.area||"";
     const l=cfg.locations.find(l=>l.name===want)||cfg.locations.find(l=>want&&(l.name.includes(want)||want.includes(l.name)))||cfg.locations.find(l=>(l.branch||"")===x.branch&&String(x.name).includes(l.name));
     openSesReport(l?l.name:"",todayISO()); });
 }
+// ---------- a link to sign up for one training: ?r=ath&t=<date>|<start>|<name> → athlete screen, הרשמה, that training highlighted ----------
+const sesLinkKey=(dmy,start,title)=>`${dmy}|${start}|${normName(title)}`;
+function schShareLink(x,dmy){
+  const title=x.name||x.type||"אימון", url=`${location.origin}${location.pathname}?r=ath&t=${encodeURIComponent(sesLinkKey(dmy,x.start,title))}`;
+  const d=dateOfDmy(dmy), day=d?`יום ${DAYS_FULL[d.getDay()]} `:"";
+  const msg=`${TYPE_ICON[x.type]||"🏅"} *${title}*\n📅 ${day}${dmy.slice(0,5)} · ${x.start}${x.end?"–"+x.end:""}${x.area?`\n📍 ${x.area}`:""}${x.coach?`\n👤 מאמן: ${x.coach}`:""}\n\n👉 להרשמה לאימון: ${url}`;
+  if(navigator.share){ navigator.share({text:msg}).catch(e=>{ if(e&&e.name!=="AbortError") window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank"); }); }
+  else window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank");
+}
+try{ const q=new URLSearchParams(location.search).get("t"); if(q) store.set("ath-open",{k:q,at:Date.now()}); }catch(e){}
+function athOpenLinked(){
+  const o=store.get("ath-open",null); if(!o||!o.k) return;
+  if(Date.now()-(o.at||0)>3*864e5){ store.set("ath-open",null); return; }
+  if(typeof athCred!=="function"||!athCred()||$("ath").hidden||!ATH.sch||!ATH.sch.at||Date.now()-ATH.sch.at>10*60*1000) return;   // wait for the login and a fresh schedule
+  store.set("ath-open",null);
+  const all=athSessions(14), s=all.find(x=>sesLinkKey(x.dmy,x.start,x.title)===o.k);
+  athTab("sign");
+  if(!s){ showToast("האימון שבקישור כבר עבר או שאינו פתוח להרשמה – הנה האימונים הקרובים"); return; }
+  const mine=athPlaces(); ATH.more=!(mine.includes(s.loc)||mine.includes(s.area)); ATH.br=s.branch; ATH.area=s.loc||""; ATH.days=s.k>=7?14:7;
+  athRenderSign();
+  const el=[...document.querySelectorAll("#athSign .ses[data-k]")].find(e=>e.dataset.k===o.k);
+  if(el){ el.classList.add("hl"); setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"center"}),100); }
+}
+setInterval(athOpenLinked,1000);
 // fill the attendance form from a session and go back to the main screen
 function schUse(x){
   const want=x.place||x.area||"";
@@ -4093,7 +4120,7 @@ function athRenderSign(){
     else btn=`<button type="button" class="go${isMine(s)?"":" out"}" data-i="${all.indexOf(s)}">הירשם</button>`;
     const wb=(typeof whoBtn==="function"&&!s.arbox&&!s.cx&&s.start)?whoBtn(s.dmy,s.start,s.title,s.cap):"";
     const sub=[s.loc!==s.title?s.loc:"",s.coach,s.arbox?"הרשמה דרך אפליקציית Arbox":(s.start&&!s.cx&&!wb?`${s.count} נרשמו${s.cap?` מתוך ${s.cap}`:""}`:""),s.cx?"האימון בוטל":"",s.note].filter(Boolean);
-    h+=`<div class="ses${s.cx?" cx":""}"><div class="tm">${esc(s.start||"—")}<small>${esc(s.start?s.end:"טרם נקבע")}</small></div>
+    h+=`<div class="ses${s.cx?" cx":""}" data-k="${esc(sesLinkKey(s.dmy,s.start,s.title))}"><div class="tm">${esc(s.start||"—")}<small>${esc(s.start?s.end:"טרם נקבע")}</small></div>
       <div class="nm"><b>${TYPE_ICON[s.type]||"🏅"} ${esc(s.title)}</b><small>${sub.map(esc).join(" · ")}</small>${wb}</div>${btn}</div>`;
   });
   if(!list.length&&brs.length) h+=`<div class="rep-empty">אין אימונים ${ATH.area?"ב"+esc(ATH.area)+" ":""}בימים הקרובים.</div>`;
