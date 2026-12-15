@@ -915,7 +915,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 15/12/2026 · הורדו מ-Arbox: הודעה קבועה ליד השם</div>
+  <div class="ver">גרסה 15/12/2026 · הורדו מ-Arbox: הודעה קבועה מתחת לשם</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1867,15 +1867,15 @@ function renderRoster(){
     };
     const nm=document.createElement("span"); nm.className="nm"; nm.textContent=p.name;
     if(p.trial){const t=document.createElement("span");t.className="tag";t.textContent="ניסיון";nm.appendChild(t);}
-    if(p.dep){const t=document.createElement("div");t.className="dep-note "+(p.dep.over?"dep-x":"dep-o");t.setAttribute("role","note");
-      t.textContent=p.dep.over?`🔁 לא פעיל ב-Arbox מאז ${String(p.dep.until).slice(0,5)} – אם הגיע, סמנו אותו; מורן תראה בדיווח שצריך לעדכן`:`⚠️ הורד מ-Arbox ב-${String(p.dep.since).slice(0,5)} · פעיל עד ${String(p.dep.until).slice(0,5)} – ממשיכים לרשום כרגיל`;
-      nm.appendChild(t);}
     if(isBd(p)){const t=document.createElement("span");t.className="tag bday";t.textContent="🎂 יום הולדת היום";t.title="יום הולדת היום – מזל טוב!";nm.appendChild(t);}
     if(p.campBr&&campBranches.length>1){const t=document.createElement("span");t.className="tag cbr-t";t.textContent=p.campBr.join(", ");nm.appendChild(t);}
     if(p.guest){const t=document.createElement("span");t.className="tag guest";t.textContent="נוסף לאימון";nm.appendChild(t);}
     if(p.sheet){const t=document.createElement("span");t.className="tag sh";t.textContent="גיליון";t.title="עדיין לא ב-Arbox – רשום/ה בלשונית C3US בגיליון";nm.appendChild(t);}
     if(p.arbox){const t=document.createElement("span");t.className="tag arb";t.textContent="Arbox";t.title="הפרטים נלקחו מ-Arbox";t.setAttribute("aria-label","מ-Arbox");nm.appendChild(t);}
     if(p.sub||p.arbNo){const s=document.createElement("div");s.className="sub";s.textContent=(p.sub||"")+(p.arbNo?(p.sub?" · ":"")+"⚠ אין מנוי פעיל ב-Arbox":"");nm.appendChild(s);}
+    if(p.dep){const t=document.createElement("div");t.className="dep-note "+(p.dep.over?"dep-x":"dep-o");t.setAttribute("role","note");
+      t.textContent=p.dep.over?`🔁 לא פעיל ב-Arbox מאז ${String(p.dep.until).slice(0,5)} – אם הגיע, סמנו אותו; מורן תראה בדיווח שצריך לעדכן`:`⚠️ הורד מ-Arbox ב-${String(p.dep.since).slice(0,5)} · פעיל עד ${String(p.dep.until).slice(0,5)} – ממשיכים לרשום כרגיל`;
+      nm.appendChild(t);}
     lab.append(cb,nm);
     if(p.dep&&p.dep.over){const h=document.createElement("button");h.type="button";h.className="btn dep-hide";h.textContent="הסתר";h.title="הסתר את "+p.name+" מהרשימה (יחזור אם יחזור ל-Arbox או יירשם בגיליון)";
       h.onclick=async e=>{e.preventDefault();h.disabled=true;h.textContent="…";
