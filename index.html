@@ -66,6 +66,8 @@ input[type=date],input[type=text],input[type=url],input[type=search],input[type=
 .cbr{position:relative}.cbr-btn{width:100%;text-align:right;font:inherit;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}.cbr-btn::after{content:"▾";float:left;color:var(--muted)}
 .cbr-pan{margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--card,var(--bg));padding:6px;max-height:300px;overflow:auto}.cbr-pan label{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:8px;cursor:pointer}.cbr-pan label:hover{background:var(--chip)}.cbr-pan input{width:20px;height:20px}
 .tag.cbr-t{background:var(--chip);color:var(--muted)}
+.tag.dep-o{background:#ffedd5;color:#9a3412;font-weight:700}.tag.dep-x{background:#fee2e2;color:#991b1b;font-weight:700}
+li.dep-h{list-style:none;margin-top:10px}li.dep-h button{width:100%;text-align:right;font:inherit;font-weight:700;padding:10px 12px;border-radius:10px;border:1px dashed #f87171;background:#fff5f5;color:#991b1b;cursor:pointer}
 .tag.bday{background:#fde68a;color:#7c2d12;font-weight:700}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row > input{flex:1;min-width:0}
@@ -912,7 +914,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 13/12/2026 · 🔗 קישור להרשמה מהמסך הראשי + אימון חד-פעמי</div>
+  <div class="ver">גרסה 15/12/2026 · ספורטאים שהורדו מ-Arbox נשארים ברשימה</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1626,7 +1628,7 @@ async function arboxRoster(loc){
     arbSplit(u.name).forEach(n=>{
       const pin=ARB_PIN_LOC[n];
       const inArea=areaList(u.area).includes(loc.name);   // the Arbox field wins over a hand pin
-      if(((pin?pin===loc.name:inLoc)||inArea||(ARB_EXTRA_LOC[loc.name]||[]).includes(n))&&!seen.has(n)){ seen.add(n); out.push({name:n,sub,phone:u.phone,arbox:u.id}); }
+      if(((pin?pin===loc.name:inLoc)||inArea||(ARB_EXTRA_LOC[loc.name]||[]).includes(n))&&!seen.has(n)){ seen.add(n); out.push({name:n,sub,phone:u.phone,arbox:u.id,dep:u.dep||null}); }
     });
   });
   return out.sort((a,b)=>a.name.localeCompare(b.name,"he"));
@@ -1830,11 +1832,27 @@ function bdTell(){
   const k=BDAY.md+"|"+current+"|"+who.join(","); if(BDAY.told===k) return; BDAY.told=k;
   showToast(`🎂 יום הולדת היום ל${who.join(", ")}! אל תשכח/י לאחל מזל טוב`,true);
 }
+// athletes taken off Arbox: a one-time note per athlete on this phone
+let depOpen=false;
+function depTell(){
+  const seen=store.get("dep-seen",{}), now=allPeople().filter(p=>p.dep&&!p.dep.over&&!seen[p.name+"|"+p.dep.since]);
+  if(!now.length) return;
+  now.forEach(p=>seen[p.name+"|"+p.dep.since]=1); store.set("dep-seen",seen);
+  showToast(`⚠️ הורד/ו מ-Arbox: ${now.map(p=>`${p.name} (פעיל/ה עד ${String(p.dep.until).slice(0,5)})`).join(", ")}. ממשיכים לרשום כרגיל עד אז.`,true);
+}
+const depNote=p=>p&&p.dep?(p.dep.over?"🔁 חזר – לא פעיל ב-Arbox":`⚠️ הורד מ-Arbox, פעיל עד ${String(p.dep.until).slice(0,5)}`):"";
 function renderRoster(){
   bdayLoad();   // (bdLoad is the name of the birthdays report loader further down)
   const q=$("q").value.trim();
   const ul=$("roster"); ul.innerHTML="";
-  allPeople().filter(p=>!q||p.name.includes(q)).forEach(p=>{
+  // athletes taken off Arbox whose month is over → a folded section at the end (opens on tap; a ticked one always shows)
+  const _all=allPeople().filter(p=>!q||p.name.includes(q)), _isOver=p=>!!(p.dep&&p.dep.over);
+  const _over=_all.filter(_isOver), _seq=_all.filter(p=>!_isOver(p));
+  if(_over.length){ _seq.push({_hdr:true,n:_over.length}); _over.forEach(p=>{ if(depOpen||q||selected.has(p.name)) _seq.push(p); }); }
+  _seq.forEach(p=>{
+    if(p._hdr){ const li=document.createElement("li"); li.className="dep-h"; const b=document.createElement("button"); b.type="button";
+      b.textContent=`${depOpen?"▾":"◂"} הורדו מ-Arbox – לא פעילים (${p.n}) · אם מישהו מהם הגיע, סמנו אותו`; b.setAttribute("aria-expanded",String(depOpen));
+      b.onclick=()=>{ depOpen=!depOpen; renderRoster(); }; li.appendChild(b); ul.appendChild(li); return; }
     const li=document.createElement("li");
     const lab=document.createElement("label");
     const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=selected.has(p.name);
@@ -1846,6 +1864,7 @@ function renderRoster(){
     };
     const nm=document.createElement("span"); nm.className="nm"; nm.textContent=p.name;
     if(p.trial){const t=document.createElement("span");t.className="tag";t.textContent="ניסיון";nm.appendChild(t);}
+    if(p.dep){const t=document.createElement("span");t.className="tag "+(p.dep.over?"dep-x":"dep-o");t.textContent=p.dep.over?`לא פעיל ב-Arbox מאז ${String(p.dep.until).slice(0,5)}`:`⚠️ הורד מ-Arbox · פעיל עד ${String(p.dep.until).slice(0,5)}`;t.title=`הורד מ-Arbox ב-${p.dep.since}. ממשיכים לרשום אותו כרגיל.`;nm.appendChild(t);}
     if(isBd(p)){const t=document.createElement("span");t.className="tag bday";t.textContent="🎂 יום הולדת היום";t.title="יום הולדת היום – מזל טוב!";nm.appendChild(t);}
     if(p.campBr&&campBranches.length>1){const t=document.createElement("span");t.className="tag cbr-t";t.textContent=p.campBr.join(", ");nm.appendChild(t);}
     if(p.guest){const t=document.createElement("span");t.className="tag guest";t.textContent="נוסף לאימון";nm.appendChild(t);}
@@ -1858,7 +1877,7 @@ function renderRoster(){
     li.appendChild(lab); ul.appendChild(li);
     paintOver(li,p);
   });
-  updateCount(); bdTell();
+  updateCount(); bdTell(); depTell();
 }
 $("trialName").addEventListener("input",()=>{ $("confirmBtn").disabled=!(selected.size||$("trialName").value.trim())||current==null; });
 function addTrialFromField(){
@@ -1994,7 +2013,7 @@ $("shareBtn").onclick=async()=>{
 function buildMessage(){
   const L=cfg.locations[current], loc=L.name+(L.branch?` (מרחב ${L.branch})`:"");
   const chosen=allPeople().filter(p=>selected.has(p.name));
-  const lines=chosen.map((p,i)=>`${i+1}. ${overInfo(p)?"📍 ":""}${p.name}${p.trial?" (ניסיון)":""}${isBd(p)?" 🎂 יום הולדת שמח!":""}`);
+  const lines=chosen.map((p,i)=>`${i+1}. ${overInfo(p)?"📍 ":""}${p.name}${p.trial?" (ניסיון)":""}${p.dep?" "+depNote(p):""}${isBd(p)?" 🎂 יום הולדת שמח!":""}`);
   const nTrial=chosen.filter(p=>p.trial).length;
   const nOver=chosen.filter(p=>overInfo(p)).length;
   const total=`*סה״כ נכחו: ${chosen.length} משתתפים*`+(nTrial?`\n(מתוכם ${nTrial} באימון ניסיון)`:"")+(nOver?`\n📍 = עבר/ה את המכסה השבועית (${nOver})`:"");
@@ -2007,7 +2026,7 @@ function scriptUrl(){ return (cfg.scriptUrl||DEFAULTS.scriptUrl||"").trim(); }
 function makeReport(){
   const L=cfg.locations[current];
   const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), date:dmyOf(trainingDate()), branch:L.branch||"", location:L.name,
-    type:$("ttype").value, coach:coachName(), duration:durHours(), people:allPeople().filter(p=>selected.has(p.name)).map(p=>({name:p.name,sub:p.sub||"",trial:!!p.trial}))};
+    type:$("ttype").value, coach:coachName(), duration:durHours(), people:allPeople().filter(p=>selected.has(p.name)).map(p=>({name:p.name,sub:(p.sub||"")+(p.dep?` · ${depNote(p)}`:""),trial:!!p.trial}))};
   if(isCamp()){ const days=campDays().filter(x=>+x.dur>0); r.camp=days.map(x=>({date:dmyOf(x.iso),dur:+x.dur})); r.location=CAMP; r.branch=campBranches.join(", "); if(days.length) r.date=dmyOf(days[0].iso); r.duration=campTotal(); }
   return r;
 }
