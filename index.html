@@ -67,6 +67,7 @@ input[type=date],input[type=text],input[type=url],input[type=search],input[type=
 .cbr-pan{margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--card,var(--bg));padding:6px;max-height:300px;overflow:auto}.cbr-pan label{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:8px;cursor:pointer}.cbr-pan label:hover{background:var(--chip)}.cbr-pan input{width:20px;height:20px}
 .tag.cbr-t{background:var(--chip);color:var(--muted)}
 .tag.dep-o{background:#ffedd5;color:#9a3412;font-weight:700}.tag.dep-x{background:#fee2e2;color:#991b1b;font-weight:700}
+.btn.dep-hide{padding:6px 10px;font-size:.8rem;margin-inline-start:auto;flex:none}
 li.dep-h{list-style:none;margin-top:10px}li.dep-h button{width:100%;text-align:right;font:inherit;font-weight:700;padding:10px 12px;border-radius:10px;border:1px dashed #f87171;background:#fff5f5;color:#991b1b;cursor:pointer}
 .tag.bday{background:#fde68a;color:#7c2d12;font-weight:700}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -914,7 +915,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 15/12/2026 · ספורטאים שהורדו מ-Arbox נשארים ברשימה</div>
+  <div class="ver">גרסה 15/12/2026 · הורדו מ-Arbox: נשארים עד שמאמן מסתיר</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1846,7 +1847,9 @@ function renderRoster(){
   const q=$("q").value.trim();
   const ul=$("roster"); ul.innerHTML="";
   // athletes taken off Arbox whose month is over → a folded section at the end (opens on tap; a ticked one always shows)
-  const _all=allPeople().filter(p=>!q||p.name.includes(q)), _isOver=p=>!!(p.dep&&p.dep.over);
+  // someone back in the sheet or in Arbox shows from there (that entry wins over the "taken off Arbox" one)
+  const _live=new Set(allPeople().filter(p=>!p.dep).map(p=>p.name));
+  const _all=allPeople().filter(p=>(!q||p.name.includes(q))&&!(p.dep&&_live.has(p.name))), _isOver=p=>!!(p.dep&&p.dep.over);
   const _over=_all.filter(_isOver), _seq=_all.filter(p=>!_isOver(p));
   if(_over.length){ _seq.push({_hdr:true,n:_over.length}); _over.forEach(p=>{ if(depOpen||q||selected.has(p.name)) _seq.push(p); }); }
   _seq.forEach(p=>{
@@ -1872,6 +1875,14 @@ function renderRoster(){
     if(p.arbox){const t=document.createElement("span");t.className="tag arb";t.textContent="Arbox";t.title="הפרטים נלקחו מ-Arbox";t.setAttribute("aria-label","מ-Arbox");nm.appendChild(t);}
     if(p.sub||p.arbNo){const s=document.createElement("div");s.className="sub";s.textContent=(p.sub||"")+(p.arbNo?(p.sub?" · ":"")+"⚠ אין מנוי פעיל ב-Arbox":"");nm.appendChild(s);}
     lab.append(cb,nm);
+    if(p.dep&&p.dep.over){const h=document.createElement("button");h.type="button";h.className="btn dep-hide";h.textContent="הסתר";h.title="הסתר את "+p.name+" מהרשימה (יחזור אם יחזור ל-Arbox או יירשם בגיליון)";
+      h.onclick=async e=>{e.preventDefault();h.disabled=true;h.textContent="…";
+        try{ await scriptCall({action:"depHide",id:String(p.arbox||"")});
+          if(ARB.lite) ARB.lite=ARB.lite.filter(u=>String(u.id)!==String(p.arbox)); try{ const sv=store.get("arb-lite",null); if(sv&&sv.users){ sv.users=sv.users.filter(u=>String(u.id)!==String(p.arbox)); store.set("arb-lite",sv);} }catch(_){}
+          people=people.filter(x=>x!==p); selected.delete(p.name); renderRoster();
+          showToast(`${p.name} הוסתר/ה. יחזור/תחזור לרשימה אם יחזור/תחזור ל-Arbox או יירשם/תירשם בגיליון.`);
+        }catch(err){ h.disabled=false; h.textContent="הסתר"; showToast("לא הצלחתי להסתיר: "+err.message); } };
+      lab.appendChild(h);}
     if(p.trial||p.guest){const x=document.createElement("button");x.type="button";x.className="rm";x.textContent="✕";x.setAttribute("aria-label","הסר "+p.name);
       x.onclick=e=>{e.preventDefault();trials=trials.filter(n=>n!==p.name);guests=guests.filter(g=>g.name!==p.name);selected.delete(p.name);renderRoster();};lab.appendChild(x);}
     li.appendChild(lab); ul.appendChild(li);
