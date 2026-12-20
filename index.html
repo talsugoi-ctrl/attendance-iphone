@@ -66,6 +66,13 @@ input[type=date],input[type=text],input[type=url],input[type=search],input[type=
 .cbr{position:relative}.cbr-btn{width:100%;text-align:right;font:inherit;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}.cbr-btn::after{content:"▾";float:left;color:var(--muted)}
 .cbr-pan{margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--card,var(--bg));padding:6px;max-height:300px;overflow:auto}.cbr-pan label{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:8px;cursor:pointer}.cbr-pan label:hover{background:var(--chip)}.cbr-pan input{width:20px;height:20px}
 .tag.cbr-t{background:var(--chip);color:var(--muted)}
+.sh-note{display:block;margin-top:3px;font-size:.8rem;font-weight:600;color:#1d4f9c}.sh-note.sh-chk{color:#9a3412}
+.rep-warn{padding:10px 12px;border-radius:12px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-weight:700}
+.exc-ok{margin-inline-start:auto;min-height:34px;padding:4px 12px;font-size:.85rem}
+.tag.ok{color:#15803d;border-color:#15803d}.tag.shared{color:#9a3412;border-color:#fdba74}
+.shm{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.shm .mx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;grid-column:1/-1}.shm input[type=text]{flex:1;min-width:140px}.shm.off b{text-decoration:line-through;color:var(--muted)}
+.sh-badge{font-size:.78rem;border-radius:8px;padding:2px 8px;background:#dcfce7;color:#166534}.sh-badge.chk{background:#ffedd5;color:#9a3412}
+.dym{display:flex;flex-direction:column;gap:8px}.dym button{justify-content:space-between}
 .dep-note{display:block;margin-top:4px;padding:5px 9px;border-radius:8px;font-size:.82rem;font-weight:700;line-height:1.35}.dep-note.dep-o{background:#ffedd5;color:#9a3412;border:1px solid #fdba74}.dep-note.dep-x{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
 .btn.dep-hide{padding:6px 10px;font-size:.8rem;margin-inline-start:auto;flex:none}
 li.dep-h{list-style:none;margin-top:10px}li.dep-h button{width:100%;text-align:right;font:inherit;font-weight:700;padding:10px 12px;border-radius:10px;border:1px dashed #f87171;background:#fff5f5;color:#991b1b;cursor:pointer}
@@ -915,7 +922,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 15/12/2026 · הורדו מ-Arbox: הודעה קבועה מתחת לשם</div>
+  <div class="ver">גרסה 20/12/2026 · חשבונות משותפים, אישור חריגים, "האם התכוונת ל…"</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1587,6 +1594,15 @@ const ARB_PIN_LOC={"דנה תשובה":"נופית"};   // קדם קרני: now 
 // athletes who also train in another place, while their Arbox program doesn't say so
 const ARB_EXTRA_LOC={"קריטריום":["דנה תשובה","יהודה בקל"]};
 // family accounts: "אמנה זכריה ואגדה אבו ראס" → אמנה אבו ראס, זכריה אבו ראס, אגדה אבו ראס
+// names on an Arbox account: the server's "חשבונות משותפים" tab (only athletes still on it) wins over the name split
+function arbNames(u){ if(u&&u.sh&&u.sh.m&&u.sh.m.length) return u.sh.m.filter(x=>x.on).map(x=>x.n); return arbSplit(u?u.name:""); }
+function arbAliases(u){ return u&&u.sh&&u.sh.m?u.sh.m.filter(x=>x.on).flatMap(x=>x.al||[]):[]; }
+// shared account → {with:[other athletes], q:"לכל אחד"|"משותפת", st:"לבדיקה"|"", acc}
+function arbShared(u,n){
+  const names=arbNames(u), m=u.sh&&u.sh.m?u.sh.m.find(x=>x.n===n):null, w=names.filter(x=>x!==n), st=u.sh?u.sh.st||"":"";
+  if(!w.length&&!st) return null;
+  return {with:w,q:m?m.q:"לכל אחד",st,acc:u.id};
+}
 function arbSplit(name){
   // "ואן"/"וון" (van/von) belong to a surname – "נגה ואן אלק" is one athlete, not "נגה" and "אן"
   const t=normName(name).split(" "), k=t.findIndex((w,i)=>i>0&&i<t.length-1&&/^ו[\u0590-\u05FF]{2,}/.test(w)&&!/^(ואן|וון)$/.test(w));
@@ -1602,7 +1618,7 @@ function arbFind(p){
   if(!ARB.lite) return null;
   const id=(String(p.notes||"").match(/Arbox\s*(\d+)/i)||[])[1];
   if(id){ const u=ARB.lite.find(u=>String(u.id)===id&&u.active); return u?{u,how:"id"}:{miss:"id"}; }
-  const n=normName(p.name), byN=ARB.lite.filter(u=>u.active&&(normName(u.name)===n||arbSplit(u.name).includes(n)));
+  const n=normName(p.name), byN=ARB.lite.filter(u=>u.active&&(normName(u.name)===n||arbNames(u).includes(n)||arbAliases(u).includes(n)));
   if(byN.length===1) return {u:byN[0],how:"name"};
   if(byN.length>1){
     const d=x=>String(x||"").replace(/\D/g,"").slice(-9), ph=d(p.phone), t=ph.length===9?byN.filter(u=>d(u.phone)===ph):[];
@@ -1626,10 +1642,10 @@ async function arboxRoster(loc){
   const out=[], seen=new Set();
   ARB.lite.filter(u=>u.active).forEach(u=>{
     const inLoc=arbInLoc(u,loc), sub=arbProgs(u).filter(p=>!/הקמת לקוח|ייעוץ|חסות/.test(p)).join(" + ");
-    arbSplit(u.name).forEach(n=>{
+    arbNames(u).forEach(n=>{
       const pin=ARB_PIN_LOC[n];
       const inArea=areaList(u.area).includes(loc.name);   // the Arbox field wins over a hand pin
-      if(((pin?pin===loc.name:inLoc)||inArea||(ARB_EXTRA_LOC[loc.name]||[]).includes(n))&&!seen.has(n)){ seen.add(n); out.push({name:n,sub,phone:u.phone,arbox:u.id,dep:u.dep||null}); }
+      if(((pin?pin===loc.name:inLoc)||inArea||(ARB_EXTRA_LOC[loc.name]||[]).includes(n))&&!seen.has(n)){ seen.add(n); out.push({name:n,sub,phone:u.phone,arbox:u.id,dep:u.dep||null,shared:arbShared(u,n)}); }
     });
   });
   return out.sort((a,b)=>a.name.localeCompare(b.name,"he"));
@@ -1841,7 +1857,7 @@ function depTell(){
   now.forEach(p=>seen[p.name+"|"+p.dep.since]=1); store.set("dep-seen",seen);
   showToast(`⚠️ הורד/ו מ-Arbox: ${now.map(p=>`${p.name} (פעיל/ה עד ${String(p.dep.until).slice(0,5)})`).join(", ")}. ממשיכים לרשום כרגיל עד אז.`,true);
 }
-const depNote=p=>p&&p.dep?(p.dep.over?"🔁 חזר – לא פעיל ב-Arbox":`⚠️ הורד מ-Arbox, פעיל עד ${String(p.dep.until).slice(0,5)}`):"";
+const depNote=p=>p&&p.dep?(p.dep.why?(p.dep.over?"🔁 הוסר מחשבון משותף – לא רשום ב-Arbox":`⚠️ הוסר מחשבון משותף, פעיל עד ${String(p.dep.until).slice(0,5)}`):(p.dep.over?"🔁 חזר – לא פעיל ב-Arbox":`⚠️ הורד מ-Arbox, פעיל עד ${String(p.dep.until).slice(0,5)}`)):"";
 function renderRoster(){
   bdayLoad();   // (bdLoad is the name of the birthdays report loader further down)
   const q=$("q").value.trim();
@@ -1873,8 +1889,12 @@ function renderRoster(){
     if(p.sheet){const t=document.createElement("span");t.className="tag sh";t.textContent="גיליון";t.title="עדיין לא ב-Arbox – רשום/ה בלשונית C3US בגיליון";nm.appendChild(t);}
     if(p.arbox){const t=document.createElement("span");t.className="tag arb";t.textContent="Arbox";t.title="הפרטים נלקחו מ-Arbox";t.setAttribute("aria-label","מ-Arbox");nm.appendChild(t);}
     if(p.sub||p.arbNo){const s=document.createElement("div");s.className="sub";s.textContent=(p.sub||"")+(p.arbNo?(p.sub?" · ":"")+"⚠ אין מנוי פעיל ב-Arbox":"");nm.appendChild(s);}
+    if(p.shared){const t=document.createElement("div");t.className="sh-note"+(p.shared.st?" sh-chk":"");
+      t.textContent=[p.shared.with.length?`🔗 מנוי משותף עם ${p.shared.with.map(x=>x.split(" ")[0]).join(", ")}${p.shared.q==="משותפת"?" · מכסה משותפת":""}`:"",p.shared.st?"⚠️ המנוי המשותף השתנה – ממתין לבדיקת מנהל":""].filter(Boolean).join(" · ");nm.appendChild(t);}
     if(p.dep){const t=document.createElement("div");t.className="dep-note "+(p.dep.over?"dep-x":"dep-o");t.setAttribute("role","note");
-      t.textContent=p.dep.over?`🔁 לא פעיל ב-Arbox מאז ${String(p.dep.until).slice(0,5)} – אם הגיע, סמנו אותו; מורן תראה בדיווח שצריך לעדכן`:`⚠️ הורד מ-Arbox ב-${String(p.dep.since).slice(0,5)} · פעיל עד ${String(p.dep.until).slice(0,5)} – ממשיכים לרשום כרגיל`;
+      const w=p.dep.why||"";
+      t.textContent=p.dep.over?(w?`🔁 ${w} – לא רשום ב-Arbox מאז ${String(p.dep.until).slice(0,5)}; אם הגיע, סמנו אותו`:`🔁 לא פעיל ב-Arbox מאז ${String(p.dep.until).slice(0,5)} – אם הגיע, סמנו אותו; מורן תראה בדיווח שצריך לעדכן`)
+        :`⚠️ ${w||"הורד מ-Arbox"} ב-${String(p.dep.since).slice(0,5)} · פעיל עד ${String(p.dep.until).slice(0,5)} – ממשיכים לרשום כרגיל`;
       nm.appendChild(t);}
     lab.append(cb,nm);
     if(p.dep&&p.dep.over){const h=document.createElement("button");h.type="button";h.className="btn dep-hide";h.textContent="הסתר";h.title="הסתר את "+p.name+" מהרשימה (יחזור אם יחזור ל-Arbox או יירשם בגיליון)";
@@ -1906,17 +1926,14 @@ $("trialForm").onsubmit=e=>{
   e.preventDefault();
   const n=$("trialName").value.trim().replace(/\s+/g," ");
   if(!n) return;
-  if(!allPeople().some(p=>p.name===n)) trials.push(n);
-  selected.add(n);
-  $("trialName").value=""; $("q").value="";
-  renderRoster();
+  trialPick(n);          // close to an existing athlete → "האם התכוונת ל…?"
 };
 // ---------- add an athlete from Arbox to this training (e.g. someone from another group who came today) ----------
 function arbAddRender(){
   const box=$("arbAddList"), q=normName($("arbAddQ").value);
   if(q.length<2||!ARB.lite){ box.innerHTML=q.length>=2?`<p class="hint">טוען מ-Arbox…</p>`:""; return; }
   const have=new Set(allPeople().map(p=>p.name)), out=[];
-  ARB.lite.filter(u=>u.active).forEach(u=>arbSplit(u.name).forEach(n=>{ if(n.includes(q)&&!have.has(n)&&out.length<8) out.push({n,u}); }));
+  ARB.lite.filter(u=>u.active).forEach(u=>arbNames(u).forEach(n=>{ if(n.includes(q)&&!have.has(n)&&out.length<8) out.push({n,u}); }));
   box.innerHTML=out.length?out.map((o,i)=>`<button type="button" data-i="${i}"><span><b>${esc(o.n)}</b><small>${esc(arbSubOf(o.u)||"אין מנוי פעיל")}${o.u.area?" · 📍 "+esc(o.u.area):""}</small></span><span class="go">+ הוסף</span></button>`).join(""):`<p class="hint">לא נמצא ספורטאי פעיל בשם הזה ב-Arbox (או שהוא כבר ברשימה).</p>`;
   box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const o=out[+b.dataset.i];
     guests.push({name:o.n,sub:arbSubOf(o.u),phone:o.u.phone,arbox:o.u.id,guest:true}); selected.add(o.n);
@@ -2529,9 +2546,10 @@ async function repLoad(force){
         try{ const list=await arboxRoster(loc);
           if(list) (await sheetExtra(loc)).forEach(p=>{ if(!list.some(q=>q.name===p.name)) list.push(p); });
           if(list&&list.length){ arbN++; for(let i=roster.length-1;i>=0;i--) if(roster[i].loc===loc.name) roster.splice(i,1);
-            list.forEach(p=>roster.push({loc:loc.name,branch:loc.branch||"",name:p.name,sub:p.sub,phone:p.phone,arbox:!p.sheet})); } }
+            list.forEach(p=>roster.push({loc:loc.name,branch:loc.branch||"",name:p.name,sub:p.sub,phone:p.phone,arbox:!p.sheet,sh:p.shared||null})); } }
         catch(e){ arbErr=e.message; break; }
       }
+      try{ REP.sh=shBuild(await scriptCall({action:"sharedList"})); }catch(e){ REP.sh=null; }   // shared accounts + approved exceptions (coach login)
       REP.roster=roster; REP.loaded=true; REP.arbN=arbN;
       repStatus(`${REP.log.length} רישומי נוכחות · ${new Set(roster.map(p=>p.name)).size} ספורטאים רשומים`+
         (arbN?` · רשומים מ-Arbox ב־${arbN} מקומות (כוכב יאיר מהגיליון)`:"")+(arbErr?` · Arbox לא זמין (${arbErr}) – לפי הגיליון`:""), !!arbErr);
@@ -2576,6 +2594,7 @@ function phoneOf(name){ const p=REP.roster.find(x=>x.name===name&&x.phone); retu
 const REPORTS=[
   {id:"coach",icon:"🗂️",title:"היסטוריית אימונים",desc:"כל האימונים שהתבצעו – לפי מאמן, מתי וכמה זמן. 📋 ליד אימון פותח את דוח האימון",period:"month",extra:"coach"},
   {id:"exc",icon:"⚠️",title:"דוח חריגים",desc:"מעבר למכסה, אימון ניסיון, ואימונים שלא כלולים במנוי",period:"week",extra:"exc"},
+  {id:"shared",icon:"🔗",title:"חשבונות משותפים",desc:"כמה ספורטאים על חשבון אחד ב-Arbox – מי פעיל, מכסה, ושינויים שממתינים לבדיקה",period:null,extra:null},
   {id:"ath",icon:"🏅",title:"דוח ספורטאי",desc:"לאילו אימונים ספורטאי הגיע ועל מה הוא משלם",period:"month",extra:"athlete"},
   {id:"map",icon:"🗺️",title:"מפת מיקומי אימון",desc:"מפת ישראל עם נקודה אדומה בכל מקום אימון שנשמר לו מיקום",period:null,extra:"locs"},
   {id:"locs",icon:"📍",title:"שמור / הגדר מיקום אימון (גאוגרפי)",desc:"מיקום כל מקום אימון לפי מרחב – שמירה מה-GPS, ניווט ושליחה בוואטסאפ",period:null,extra:"locs"},
@@ -2626,8 +2645,12 @@ function openReport(id){
       <div id="sesPickBox" hidden><label class="lbl" for="sesPick" style="margin-top:8px">אימון</label><select id="sesPick" class="tsel"></select></div>`;
     $("sesPick").addEventListener("change",()=>{ REP.sesId=$("sesPick").value; });
   } else if(r.extra==="exc"){
-    ex.innerHTML=`<label class="rep-chk"><input type="checkbox" id="excNoKY"${store.get("exc-no-ky2",true)?" checked":""}> ללא כוכב יאיר</label>`;
-    $("excNoKY").addEventListener("change",()=>store.set("exc-no-ky2",$("excNoKY").checked));
+    ex.innerHTML=`<label class="rep-chk"><input type="checkbox" id="excNoKY"${store.get("exc-no-ky2",true)?" checked":""}> ללא כוכב יאיר</label>
+      <label class="rep-chk"><input type="checkbox" id="excOnlyKY"${store.get("exc-only-ky",false)?" checked":""}> רק כוכב יאיר (בדיקה לפי המנוי בגליון)</label>
+      <label class="rep-chk"><input type="checkbox" id="excShowOk"${store.get("exc-show-ok",false)?" checked":""}> הצג גם חריגים שאושרו</label>`;
+    $("excNoKY").addEventListener("change",()=>{ store.set("exc-no-ky2",$("excNoKY").checked); if($("excNoKY").checked){ $("excOnlyKY").checked=false; store.set("exc-only-ky",false);} });
+    $("excOnlyKY").addEventListener("change",()=>{ store.set("exc-only-ky",$("excOnlyKY").checked); if($("excOnlyKY").checked){ $("excNoKY").checked=false; store.set("exc-no-ky2",false);} });
+    $("excShowOk").addEventListener("change",()=>store.set("exc-show-ok",$("excShowOk").checked));
   } else if(r.extra==="bday"){
     const m0=new Date().getMonth()+1, myBr=(cfg.locations[current!=null?current:0]||{}).branch||"";
     ex.innerHTML=`<label class="lbl" for="bdMonth">חודש</label><select id="bdMonth" class="tsel">${HEB_M.map((m,i)=>`<option value="${i+1}"${i+1===m0?" selected":""}>${m}</option>`).join("")}</select>
@@ -2662,7 +2685,7 @@ function runReport(){
   if(!REP.loaded){ out.innerHTML=`<p class="hint">${REP.loading?"טוען…":"אין נתונים. לחץ ↻ לטעינה."}</p>`; return; }
   fillExtra();
   RT=[];
-  const html={exc:repExceptions,pie:repPie,ath:repAthlete,coach:repCoach,ses:repSession,locs:repLocs,map:repMap,bday:repBday,noshow:repNoShow}[REP.cur.id]();
+  const html={exc:repExceptions,shared:repShared,pie:repPie,ath:repAthlete,coach:repCoach,ses:repSession,locs:repLocs,map:repMap,bday:repBday,noshow:repNoShow}[REP.cur.id]();
   const isBd=!REP.cur.period, lab=isBd?(({ses:REP.sesLabel,bday:REP.bdLabel,locs:REP.locLabel,map:REP.locLabel})[REP.cur.id]||""):periodLabel(), labT=isBd?"":"תקופה: ";
   out.innerHTML=(lab?`<p class="rep-period">${labT}<b>${esc(lab)}</b></p>`:"")+html;
   REP.text=RT.length?`${REP.cur.icon} *${REP.cur.title}*\n${labT}${lab}\n\n`+RT.join("\n").trim()+`\n\n— נוכחות אימונים · The Buttons`:"";
@@ -2688,36 +2711,160 @@ $("repCopy").onclick=async()=>{
   $("repCopy").textContent="הועתק ✓"; setTimeout(()=>$("repCopy").textContent="העתק טקסט",1500);
 };
 
+// ---------- shared Arbox accounts + approved exceptions (20/12/2026) ----------
+function shBuild(r){
+  const rows=(r&&r.rows)||[], alias=new Map(), member=new Map(), acc=new Map();
+  rows.forEach(x=>{ member.set(x.n,x); if(!acc.has(x.id)) acc.set(x.id,[]); acc.get(x.id).push(x);
+    if(x.on) String(x.al||"").split(/\s*[,;]\s*/).filter(Boolean).forEach(a=>{ if(!member.has(a)) alias.set(normName(a),x.n); }); });
+  return {admin:!!(r&&r.admin),rows,approvals:(r&&r.approvals)||[],alias,member,acc};
+}
+function shSharedOver(cn){
+  const out=new Map(), SH=REP.sh; if(!SH) return out;
+  const cnt={}; REP.log.slice().sort((a,b)=>a.key-b.key).forEach(r=>{ if(r.trial) return; const n=cn(r.name), m=SH.member.get(n);
+    if(!m||m.q!=="משותפת"||!m.on) return; const q=quotaOf(r.sub)||quotaOf((REP.roster.find(p=>p.name===n)||{}).sub); if(!q) return;
+    const k=m.id+"|"+r.week; cnt[k]=cnt[k]||{n:0,who:new Set()}; cnt[k].n++; cnt[k].who.add(n);
+    if(cnt[k].n>q) out.set(r.id+"|"+n,{n:cnt[k].n,q,k:Math.max(2,cnt[k].who.size)}); });
+  return out;
+}
+const EXA_K={"מעבר למכסה":"over","לא כלול / לא רשום":"unpaid","ניסיון":"trial","מנוי משותף":"shared","הכל":"*"};
+function excApproved(name,k,dmy){
+  const SH=REP.sh; if(!SH) return null; const d=ymdKey(dmy);
+  return SH.approvals.find(a=>a.n===name&&(EXA_K[a.k]==="*"||EXA_K[a.k]===k)&&ymdKey(a.until)>=d)||null;
+}
+function eomDmy(){ const d=new Date(), e=new Date(d.getFullYear(),d.getMonth()+1,0), p=n=>String(n).padStart(2,"0"); return `${p(e.getDate())}/${p(e.getMonth()+1)}/${e.getFullYear()}`; }
+function excApproveOpen(name){
+  const e=eomDmy().split("/"), iso=`${e[2]}-${e[1]}-${e[0]}`;
+  const ov=sheetOpen(`<h2>✓ אישור חריג – ${esc(name)}</h2>
+    <label class="lbl" for="exaK">מה מאשרים</label><select id="exaK" class="tsel"><option value="all">כל סוגי החריגים</option><option value="over">מעבר למכסה</option><option value="unpaid">לא כלול / לא רשום</option><option value="trial">אימון ניסיון</option><option value="shared">מנוי משותף</option></select>
+    <label class="lbl" for="exaU">עד תאריך</label><input type="date" id="exaU" value="${iso}">
+    <label class="lbl" for="exaN">הערה (למשל: אושר מול מורן)</label><input type="text" id="exaN" maxlength="120">
+    <button type="button" class="btn primary" id="exaGo">✓ אשר</button><button type="button" class="btn" id="exaX">ביטול</button>`);
+  ov.querySelector("#exaX").onclick=()=>ov.remove();
+  ov.querySelector("#exaGo").onclick=async()=>{ const b=ov.querySelector("#exaGo"), u=ov.querySelector("#exaU").value; if(!u) return; b.disabled=true; b.textContent="שומר…";
+    try{ const [y,m,d]=u.split("-"); const r=await scriptCall({action:"excApprove",name,kind:ov.querySelector("#exaK").value,until:`${d}/${m}/${y}`,note:ov.querySelector("#exaN").value.trim()});
+      if(REP.sh&&r.approval) REP.sh.approvals.push(r.approval); ov.remove(); toastOk(`החריג של ${name} אושר עד ${d}/${m} ✓`); runReport();
+    }catch(err){ b.disabled=false; b.textContent="✓ אשר"; showToast("לא נשמר: "+err.message); } };
+}
+function repShared(){
+  const SH=REP.sh;
+  if(!SH) return `<div class="rep-empty">הדוח זמין למאמן מחובר (⚙️ ← התחברות מאמן).</div>`;
+  if(!SH.acc.size){ RT.push("אין חשבונות משותפים"); return `<div class="rep-empty">אין חשבונות משותפים ב-Arbox.</div>`; }
+  const accs=[...SH.acc.entries()].sort((a,b)=>(b[1].some(x=>x.st==="לבדיקה"&&x.on)-a[1].some(x=>x.st==="לבדיקה"&&x.on))||a[1][0].acc.localeCompare(b[1][0].acc,"he"));
+  const nChk=accs.filter(([,R])=>R.some(x=>x.st==="לבדיקה"&&x.on)).length;
+  RT.push(`${accs.length} חשבונות משותפים${nChk?` · ${nChk} לבדיקה`:""}`);
+  accs.forEach(([id,R])=>{ RT.push("",`*${R[0].acc}*${R.some(x=>x.st==="לבדיקה"&&x.on)?" – ⚠️ לבדיקה":""}`); R.forEach(x=>RT.push(`• ${x.n}${x.on?"":" (הוסר)"}${x.q==="משותפת"?" · מכסה משותפת":""}`)); });
+  const ad=SH.admin;
+  return (nChk?`<div class="rep-warn">⚠️ ${nChk===1?"חשבון אחד ממתין":nChk+" חשבונות ממתינים"} לבדיקה – המנוי השתנה ב-Arbox. סמנו מי עדיין על המנוי ושמרו.</div>`:"")+
+    `<p class="hint">כל ספורטאי מופיע ברשימת הנוכחות בנפרד עם "🔗 מנוי משותף". ספורטאי שמסירים מהחשבון עובר ל"הורדו מ-Arbox" (פעיל עד סוף החודש). אפשר גם לכתוב ב-Arbox בהערות של החשבון "פעיל: שגיא" – והמערכת תעדכן לבד.</p>`+
+    accs.map(([id,R])=>{ const chk=R.some(x=>x.st==="לבדיקה"&&x.on), note=R.map(x=>x.note).find(t=>/המנוי השתנה/.test(t||""))||"";
+      return `<section class="rep-card" data-acc="${esc(id)}"><div class="rc-head"><b>${esc(R[0].acc)}</b><span class="sh-badge${chk?" chk":""}">${chk?"⚠️ לבדיקה":"תקין"}</span></div>
+      <div class="rc-sub">Arbox ${esc(id)} · מנוי: ${esc(String(R[0].sig||"").split(" ; ").map(t=>t.split(" | ")[0]).join(" + ")||"—")}</div>
+      ${chk&&note?`<div class="rc-sub" style="color:#9a3412">${esc(note)}</div>`:""}
+      ${R.map(x=>`<div class="shm${x.on?"":" off"}" data-n="${esc(x.n)}"><b>${esc(x.n)}</b><span class="sub">${x.src==="ידני"?"נוסף ידנית":""}</span>
+        <div class="mx">${ad?`<label class="rep-chk" style="min-height:34px"><input type="checkbox" class="shOn"${x.on?" checked":""}> על המנוי</label>
+          <select class="tsel shQ" style="width:auto"><option${x.q!=="משותפת"?" selected":""}>לכל אחד</option><option${x.q==="משותפת"?" selected":""}>משותפת</option></select>
+          <input type="text" class="shAl" placeholder="כינויים בדיווח (מופרדים בפסיק)" value="${esc(x.al||"")}">`
+          :`<span class="sub">${x.on?"על המנוי":"הוסר"} · מכסה ${esc(x.q||"לכל אחד")}${x.al?" · כינויים: "+esc(x.al):""}</span>`}</div>
+        ${x.by?`<span class="sub" style="grid-column:1/-1">עודכן ע״י ${esc(x.by)}</span>`:""}</div>`).join("")}
+      ${ad?`<div class="mx" style="display:flex;gap:6px;flex-wrap:wrap"><input type="text" class="shAdd" placeholder="➕ הוסף ספורטאי לחשבון (שם מלא)" style="flex:1;min-width:160px"></div>
+        <button type="button" class="btn primary sh-save">שמור${chk?" ואשר":""}</button>`:""}</section>`; }).join("");
+}
+async function shSave(card,btn){
+  const id=card.dataset.acc, members=[...card.querySelectorAll(".shm")].map(el=>({n:el.dataset.n,on:el.querySelector(".shOn").checked,q:el.querySelector(".shQ").value,al:el.querySelector(".shAl").value.trim()}));
+  const addName=(card.querySelector(".shAdd")||{}).value||"";
+  if(!members.some(m=>m.on)&&!addName.trim()&&!confirm("לא נשאר אף ספורטאי על המנוי – כולם יעברו ל\"הורדו מ-Arbox\". להמשיך?")) return;
+  btn.disabled=true; btn.textContent="שומר…";
+  try{ await scriptCall({action:"sharedSet",id,members,addName:addName.trim()});
+    REP.sh=shBuild(await scriptCall({action:"sharedList"})); ARB.liteAt=0;
+    toastOk("החשבון המשותף עודכן ✓"); runReport();
+  }catch(err){ btn.disabled=false; btn.textContent="שמור"; showToast("לא נשמר: "+err.message); }
+}
+document.addEventListener("click",e=>{
+  const ok=e.target.closest&&e.target.closest(".exc-ok"); if(ok){ e.preventDefault(); excApproveOpen(ok.dataset.n); return; }
+  const sv=e.target.closest&&e.target.closest(".sh-save"); if(sv){ e.preventDefault(); shSave(sv.closest("[data-acc]"),sv); }
+});
+// "did you mean…?" – a typed name close to an athlete who already exists (Arbox / sheet), so the report doesn't get a new spelling
+function nmSkel(s){ return normName(s).replace(/[׳'’"״\-.]/g,"").replace(/[ךםןףץ]/g,c=>({"ך":"כ","ם":"מ","ן":"נ","ף":"פ","ץ":"צ"})[c]).replace(/[יוא]/g,""); }
+function nmLev(a,b){ const d=[...Array(a.length+1)].map((_,i)=>[i]); for(let j=1;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
+function nameSuggest(typed){
+  const t=normName(typed), tk=t.split(" "), ts=nmSkel(t), pool=new Map();
+  allPeople().forEach(p=>pool.set(p.name,{name:p.name,here:true}));
+  (ARB.lite||[]).filter(u=>u.active).forEach(u=>{ arbNames(u).forEach(n=>{ if(!pool.has(n)) pool.set(n,{name:n,u}); });
+    (u.sh&&u.sh.m||[]).filter(x=>x.on).forEach(x=>(x.al||[]).forEach(a=>{ if(normName(a)===t&&!pool.has(x.n+"*")) pool.set(x.n+"*",{name:x.n,u,alias:a}); })); });
+  const sc=[];
+  pool.forEach(c=>{ if(c.name===t) return; const cs=nmSkel(c.name), ck=c.name.split(" ");
+    let s=99;
+    if(c.alias) s=0;
+    else if(cs===ts) s=0;
+    else if(tk.length>1&&ck.length>1&&tk.slice().sort().join(" ")===ck.slice().sort().join(" ")) s=0;
+    else { const L=nmLev(cs,ts); if(L<=(ts.length>6?2:1)) s=L; }
+    if(s===99&&tk.length===1&&tk[0].length>=3&&ck[0]===tk[0]&&c.here) s=2;           // only a first name, and that athlete is on this list
+    if(s===99&&tk.length>1&&ck.length>1&&nmSkel(ck[ck.length-1])===nmSkel(tk[tk.length-1])&&nmLev(nmSkel(ck[0]),nmSkel(tk[0]))<=1) s=1;
+    if(s<99) sc.push({s,c}); });
+  return sc.sort((a,b)=>a.s-b.s||(b.c.here?1:0)-(a.c.here?1:0)).slice(0,3).map(x=>x.c);
+}
+function trialAdd(n){
+  if(!allPeople().some(p=>p.name===n)) trials.push(n);
+  selected.add(n); $("trialName").value=""; $("q").value=""; renderRoster();
+}
+function trialPick(n){
+  const c=allPeople().some(p=>p.name===n)?[]:nameSuggest(n);
+  if(!c.length){ trialAdd(n); return; }
+  const ov=sheetOpen(`<h2>האם התכוונת ל…?</h2><p class="hint" style="text-align:center">כתבת "${esc(n)}". כדי שהדיווח יגיע לספורטאי הנכון:</p>
+    <div class="dym">${c.map((x,i)=>`<button type="button" class="btn" data-i="${i}"><span><b>${esc(x.name)}</b>${x.alias?` <small>(כינוי "${esc(x.alias)}")</small>`:""}</span><small>${x.here?"ברשימה הזו":"מ-Arbox – יתווסף לאימון"}</small></button>`).join("")}
+    <button type="button" class="btn" data-new="1">לא – הוסף את "${esc(n)}" כספורטאי ניסיון</button></div>`);
+  ov.querySelectorAll(".dym button").forEach(b=>b.onclick=()=>{ ov.remove();
+    if(b.dataset.new){ trialAdd(n); return; }
+    const x=c[+b.dataset.i];
+    if(x.here){ selected.add(x.name); $("trialName").value=""; $("q").value=""; renderRoster(); toastOk(`${x.name} סומן/ה ✓`); return; }
+    guests.push({name:x.name,sub:arbSubOf(x.u),phone:x.u.phone,arbox:x.u.id,guest:true,shared:arbShared(x.u,x.name)}); selected.add(x.name);
+    $("trialName").value=""; $("q").value=""; renderRoster(); toastOk(`${x.name} נוסף/ה לאימון ✓`); });
+}
+
 // 1) exceptions
 function repExceptions(){
-  const noKY=!!($("excNoKY")&&$("excNoKY").checked);   // "ללא כוכב יאיר" checkbox
-  const rows=inPeriod(REP.log).filter(r=>!noKY||r.loc!=="כוכב יאיר"), by=new Map();
-  if(noKY) RT.push("(ללא כוכב יאיר)");
+  const noKY=!!($("excNoKY")&&$("excNoKY").checked), onlyKY=!!($("excOnlyKY")&&$("excOnlyKY").checked), showOk=!!($("excShowOk")&&$("excShowOk").checked);
+  const SH=REP.sh, cn=n=>SH&&SH.alias.get(n)||n;    // "אג'דה" → אגדה אבו ראס (aliases in the shared-accounts tab)
+  const rows=inPeriod(REP.log).filter(r=>onlyKY?r.loc==="כוכב יאיר":(!noKY||r.loc!=="כוכב יאיר")).map(r=>cn(r.name)===r.name?r:Object.assign({},r,{name:cn(r.name),typed:r.name})), by=new Map();
+  if(onlyKY) RT.push("(רק כוכב יאיר)"); else if(noKY) RT.push("(ללא כוכב יאיר)");
+  const shOver=shSharedOver(cn);          // shared quota ("משותפת"): the account's athletes together against one membership
+  const chk=SH?[...new Set(SH.rows.filter(x=>x.st==="לבדיקה"&&x.on).map(x=>x.id))]:[];
+  let nOk=0;
   rows.forEach(r=>{
-    const why=[];
+    let why=[];
+    const mem=SH&&SH.member.get(r.name);
     if(r.trial) why.push({k:"trial",t:"אימון ניסיון"});
-    if(r.over) why.push({k:"over",t:`מעבר למכסה (מנוי: ${r.quota?quotaWords(r.quota):"—"})`});
+    if(mem&&mem.q==="משותפת"){ const o=shOver.get(r.id+"|"+r.name); if(o) why.push({k:"over",t:`${o.k} ספורטאים על מנוי של אחד – ${o.n} השבוע (מנוי: ${quotaWords(o.q)})`}); }
+    else if(r.over) why.push({k:"over",t:`מעבר למכסה (מנוי: ${r.quota?quotaWords(r.quota):"—"})`});
+    if(mem&&mem.st==="לבדיקה"&&mem.on) why.push({k:"shared",t:"המנוי המשותף השתנה – ממתין לבדיקה"});
+    if(r.typed) why.push({k:"note",t:`נרשם בשם "${r.typed}"`});
     const ent=REP.roster.find(p=>p.name===r.name&&p.loc===r.loc);
     if(!r.trial&&!ent) why.push({k:"unpaid",t:`לא רשום ב${r.loc}`});
     else if(!r.trial&&(!activeSub(ent.sub)||!activeSub(r.sub))) why.push({k:"unpaid",t:`אין מנוי פעיל – "${activeSub(ent.sub)?r.sub:ent.sub}"`});
     if(!r.trial&&!typeCovered(r.sub||(REP.roster.find(p=>p.name===r.name)||{}).sub,r.type)) why.push({k:"unpaid",t:`${r.type} לא כלול במנוי`});
-    if(!why.length) return;
+    if(!why.some(w=>w.k!=="note")) return;
+    const ap=w=>w.k!=="note"&&excApproved(r.name,w.k,r.date);
+    if(why.filter(w=>w.k!=="note").every(ap)){ nOk++; if(!showOk) return; const A0=ap(why.find(w=>w.k!=="note"))||{}; why=why.filter(w=>!ap(w)).concat({k:"ok",t:`✓ אושר${A0.by?" ע״י "+A0.by.split(" ")[0]:""} עד ${String(A0.until||"").slice(0,5)}${A0.note?" – "+A0.note:""}`}); }
+    else why=why.filter(w=>!ap(w));
     if(!by.has(r.name)) by.set(r.name,{name:r.name,branches:new Set(),items:[]});
     const a=by.get(r.name); a.branches.add(r.branch); a.items.push({r,why});
   });
   const list=[...by.values()].sort((a,b)=>a.name.localeCompare(b.name,"he"));
   const cnt=k=>list.reduce((s,a)=>s+a.items.filter(i=>i.why.some(w=>w.k===k)).length,0);
-  if(!list.length){ RT.push("אין חריגים בתקופה הזו ✓"); return `<div class="rep-empty">אין חריגים בתקופה הזו ✓</div>`; }
+  const warn=(chk.length?`<div class="rep-warn">⚠️ ${chk.length===1?"חשבון משותף אחד ממתין":chk.length+" חשבונות משותפים ממתינים"} לבדיקה – פתח את הדוח "🔗 חשבונות משותפים"</div>`:"")+(nOk&&!showOk?`<p class="hint">✓ ${nOk} חריגים שאושרו מוסתרים (סמן "הצג גם חריגים שאושרו")</p>`:"");
+  if(chk.length) RT.push(`⚠️ ${chk.length} חשבונות משותפים ממתינים לבדיקה`);
+  if(!list.length){ RT.push("אין חריגים בתקופה הזו ✓"); return warn+`<div class="rep-empty">אין חריגים בתקופה הזו ✓</div>`; }
   RT.push(`${list.length} ספורטאים · ${cnt("over")} מעבר למכסה · ${cnt("unpaid")} לא כלול / לא רשום · ${cnt("trial")} ניסיון`);
   list.forEach(a=>{ const ph=phoneOf(a.name), br=[...a.branches].filter(Boolean);
     RT.push("",`*${a.name}*${ph?" – "+ph:""}${br.length?" (מרחב "+br.join(", ")+")":""}`);
     a.items.slice().sort((x,y)=>x.r.key-y.r.key).forEach(i=>RT.push(`• ${i.r.date.slice(0,5)} ${i.r.loc}${i.r.type?" · "+i.r.type:""} – ${i.why.map(w=>w.t).join(", ")}`)); });
-  return `<div class="chips"><span class="chip">${list.length} ספורטאים</span><span class="chip red">${cnt("over")} מעבר למכסה</span><span class="chip amber">${cnt("unpaid")} לא כלול / לא רשום</span><span class="chip blue">${cnt("trial")} ניסיון</span></div>`+
-    list.map(a=>`<section class="rep-card"><div class="rc-head"><b>${esc(a.name)}</b><span>${telLink(phoneOf(a.name))}</span></div>
+  return warn+`<div class="chips"><span class="chip">${list.length} ספורטאים</span><span class="chip red">${cnt("over")} מעבר למכסה</span><span class="chip amber">${cnt("unpaid")} לא כלול / לא רשום</span><span class="chip blue">${cnt("trial")} ניסיון</span>${nOk?`<span class="chip">✓ ${nOk} אושרו</span>`:""}</div>`+
+    list.map(a=>`<section class="rep-card"><div class="rc-head"><b>${esc(a.name)}</b><span>${telLink(phoneOf(a.name))}</span>${SH&&SH.admin?`<button type="button" class="btn exc-ok" data-n="${esc(a.name)}">✓ אשר חריג</button>`:""}</div>
       <div class="rc-sub">${[...a.branches].filter(Boolean).map(b=>"מרחב "+esc(b)).join(", ")}</div>
       <ul class="rc-list">${a.items.sort((x,y)=>x.r.key-y.r.key).map(i=>`<li><span class="d">${dayName(i.r.date)} ${esc(i.r.date.slice(0,5))}</span> ${esc(i.r.loc)}${i.r.type?" · "+esc(i.r.type):""}
         <div class="tags">${i.why.map(w=>`<span class="tag ${w.k}">${esc(w.t)}</span>`).join("")}</div></li>`).join("")}</ul></section>`).join("")+
-    `<p class="hint">"לא כלול במנוי" – סוג האימון לא מופיע בטקסט המנוי (למשל מנוי שחייה שהגיע לריצה). "אין מנוי פעיל" – במנוי כתוב לא רשום / עזב / הקפאה. מנוי טריאתלון / תכנית אישית / מנוי בלי סוג – לא מסומן.</p>`;
+    `<p class="hint">"✓ אשר חריג" (מנהלים) – החריג לא יוצג עד התאריך שנבחר. חשבון משותף: כל ספורטאי נבדק מול המכסה שלו, אלא אם סומן "מכסה משותפת".</p><p class="hint">"לא כלול במנוי" – סוג האימון לא מופיע בטקסט המנוי (למשל מנוי שחייה שהגיע לריצה). "אין מנוי פעיל" – במנוי כתוב לא רשום / עזב / הקפאה. מנוי טריאתלון / תכנית אישית / מנוי בלי סוג – לא מסומן.</p>`;
 }
 
 // 2) attendance by branch – pie
@@ -2790,7 +2937,7 @@ function repAthlete(){
 // 5) birthdays (from Arbox: day + month only)
 const HEB_M=["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
 function bdBranches(u){
-  const names=arbSplit(u.name), bs=new Set();
+  const names=arbNames(u), bs=new Set();
   cfg.locations.forEach(l=>{ if(SHEET_ONLY.test(l.name)) return;
     if(arbInLoc(u,l)||names.some(n=>ARB_PIN_LOC[n]===l.name||(ARB_EXTRA_LOC[l.name]||[]).includes(n))) bs.add(l.branch||""); });
   if(!bs.size) bs.add(u.location||"ללא מרחב");
@@ -2920,7 +3067,7 @@ function sesEditRender(){
   const arbRender=()=>{ const box=$("seArbList"), q=normName($("seArbQ").value);
     if(q.length<2){ box.innerHTML=""; return; } if(!ARB.lite){ box.innerHTML=`<p class="hint">טוען מ-Arbox…</p>`; return; }
     const have=new Set(P.people.map(p=>p.name)), out=[];
-    ARB.lite.filter(u=>u.active).forEach(u=>arbSplit(u.name).forEach(n=>{ if(n.includes(q)&&!have.has(n)&&out.length<8) out.push({n,u}); }));
+    ARB.lite.filter(u=>u.active).forEach(u=>arbNames(u).forEach(n=>{ if(n.includes(q)&&!have.has(n)&&out.length<8) out.push({n,u}); }));
     box.innerHTML=out.length?out.map((o,i)=>`<button type="button" data-i="${i}"><span><b>${esc(o.n)}</b><small>${esc(arbSubOf(o.u)||"אין מנוי פעיל")}${o.u.area?" · 📍 "+esc(o.u.area):""}</small></span><span class="go">+ הוסף</span></button>`).join(""):`<p class="hint">לא נמצא ספורטאי פעיל בשם הזה ב-Arbox (או שהוא כבר ברשימה).</p>`;
     box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const o=out[+b.dataset.i]; keep(); P.people.push({name:o.n,sub:arbSubOf(o.u)||"",trial:false}); sesEditRender(); toastOk(`${o.n} נוסף/ה לדוח ✓`); }); };
   $("seArbQ").addEventListener("focus",()=>{ if(!ARB.lite) arbEnsure().then(arbRender).catch(e=>{ $("seArbList").innerHTML=`<p class="hint">Arbox לא זמין: ${esc(e.message)}</p>`; }); });
@@ -3450,7 +3597,7 @@ function emgGps(){
 }
 function emgPeople(){
   if(EMG.scope==="now") return allPeople().map(p=>({name:p.name,sub:p.sub||"",phone:p.phone||"",arbox:p.arbox||"",here:selected.has(p.name)})).sort((a,b)=>(b.here-a.here)||a.name.localeCompare(b.name,"he"));
-  const out=[]; (ARB.lite||[]).filter(u=>u.active).forEach(u=>arbSplit(u.name).forEach(n=>out.push({name:n,sub:arbSubOf(u),phone:u.phone||"",arbox:u.id,here:false})));
+  const out=[]; (ARB.lite||[]).filter(u=>u.active).forEach(u=>arbNames(u).forEach(n=>out.push({name:n,sub:arbSubOf(u),phone:u.phone||"",arbox:u.id,here:false})));
   return out.sort((a,b)=>a.name.localeCompare(b.name,"he"));
 }
 function emgList(){
@@ -3463,7 +3610,7 @@ $("emgQ").addEventListener("input",emgList);
 $("emgScopeNow").onclick=()=>{ EMG.scope="now"; $("emgScopeNow").classList.add("on"); $("emgScopeAll").classList.remove("on"); emgList(); };
 $("emgScopeAll").onclick=async()=>{ EMG.scope="all"; $("emgScopeAll").classList.add("on"); $("emgScopeNow").classList.remove("on"); emgList(); try{ await arbEnsure(); emgList(); }catch(e){} };
 function emgAge(iso){ const m=String(iso||"").match(/(\d{4})-(\d{2})-(\d{2})/); if(!m) return null; const b=new Date(+m[1],m[2]-1,+m[3]), n=new Date(); let y=n.getFullYear()-b.getFullYear(); if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate())) y--; return y; }
-function emgFullUser(){ const p=EMG.pick; if(!p||!ARB.users) return null; return ARB.users.find(u=>p.arbox&&String(u.id)===String(p.arbox))||ARB.users.find(u=>arbSplit(u.name).includes(p.name))||null; }
+function emgFullUser(){ const p=EMG.pick; if(!p||!ARB.users) return null; return ARB.users.find(u=>p.arbox&&String(u.id)===String(p.arbox))||ARB.users.find(u=>arbNames(u).includes(p.name))||null; }
 async function emgFull(){
   if(ARB.users||!arbPin()||!navigator.onLine) return;
   try{ const u=scriptUrl(); const r=await jsonp(cb=>`${u}${u.includes("?")?"&":"?"}callback=${cb}&payload=${encodeURIComponent(JSON.stringify({action:"arboxUsers",pin:arbPin()}))}`,60000);
@@ -3770,7 +3917,7 @@ function areaOptions(cur){
 // where the athlete shows up in the app, and where that comes from: the Arbox "איזור אימון" field, the Arbox membership
 // (program name), a hand pin in the app, or a registration tab in Moran's sheet
 function arbPlacesHtml(u){
-  const names=arbSplit(u.name), L=areaList(u.area), noArea=Object.assign({},u,{area:""}), out=[];
+  const names=arbNames(u), L=areaList(u.area), noArea=Object.assign({},u,{area:""}), out=[];
   cfg.locations.forEach(l=>{
     const src=[];
     if(u.active&&isArbLoc(l)){
@@ -5610,7 +5757,7 @@ function cpView(id){
   on("cpRegOther",()=>cpRegForm(c,null));
   $("cpBody").querySelectorAll(".cp-ppl li.ed").forEach(li=>li.onclick=()=>cpRegForm(c,li.dataset.n));
 }
-function cpNames(){ const s=new Set(); try{ (ARB.lite||[]).filter(u=>u.active).forEach(u=>arbSplit(u.name).forEach(n=>s.add(n))); }catch(e){} try{ allPeople().forEach(p=>s.add(p.name)); }catch(e){} return [...s].sort((a,b)=>a.localeCompare(b,"he")); }
+function cpNames(){ const s=new Set(); try{ (ARB.lite||[]).filter(u=>u.active).forEach(u=>arbNames(u).forEach(n=>s.add(n))); }catch(e){} try{ allPeople().forEach(p=>s.add(p.name)); }catch(e){} return [...s].sort((a,b)=>a.localeCompare(b,"he")); }
 function cpRegForm(c,name){
   CP.view="reg"; cpShow(name?"עדכון הרשמה":"רישום ספורטאי");
   const r=name?c.regs.find(x=>x.name===name)||{}:{};
