@@ -922,7 +922,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 20/12/2026 · חשבונות משותפים, אישור חריגים, "האם התכוונת ל…"</div>
+  <div class="ver">גרסה 20/12/2026 · אזור אימון חדש: שטח ילדים שוהם"האם התכוונת ל…"</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1318,6 +1318,7 @@ const DEFAULTS = {
     {branch:"שטח", name:"שטח תל אביב", tab:"", filter:"תל אביב"},
     {branch:"שטח", name:"שטח ירושלים", tab:"", filter:"ירושלים"},
     {branch:"שטח", name:"שטח שוהם", tab:"", filter:"שוהם"},
+    {branch:"שטח", name:"שטח ילדים שוהם", tab:"", filter:"ילדים שוהם"},
     {branch:"שטח", name:"שטח השרון", tab:"", filter:"השרון"},
     {branch:"שטח", name:"שטח קדימה צורן", tab:"", filter:"קדימה"},
     {branch:"שטח", name:"שטח דרורים חמישי", tab:"", filter:"דרורים"},
@@ -1541,6 +1542,7 @@ function arbInLoc(u,loc){
   // "איזור אימון" in Arbox (custom field, comma-separated) adds the athlete to every place named there
   if(areaList(u.area).includes(n)) return true;
   if(loc.branch==="C3US") return false;   // C3US places: only athletes whose "איזור אימון" names the place (not the Emek Yizrael קריטריום group)
+  if(n==="שטח ילדים שוהם") return has(/ילדים/)&&has(/שוהם/);   // "חוג אופניים לילדים פעם בשבוע - שוהם" (20/12/2026)
   if(isOffLoc(loc)){ const off=ps.filter(p=>/שטח/.test(p)), k=(loc.filter||n.replace(/^שטח\s*/,"")).trim();
     return k&&k!=="כללי"?off.some(p=>p.includes(k)):(!String(u.area||"").split(",").some(x=>/^שטח/.test(x.trim()))&&off.some(p=>!OFF_KEYS.some(w=>p.includes(w)))); }   // "שטח כללי": only riders with no off-road area set in Arbox
   const fw=(loc.filter||"").split(/\s+/).filter(Boolean);
