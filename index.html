@@ -922,7 +922,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 20/12/2026 · אזורי אימון חדשים: שוהם ילדים 6-7, שוהם ילדים 8 ומעלה"האם התכוונת ל…"</div>
+  <div class="ver">גרסה 20/12/2026 · מרחב חדש: בריכת דולפין (מוסתר)"האם התכוונת ל…"</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1326,10 +1326,23 @@ const DEFAULTS = {
     {branch:"שטח", name:"שטח רעננה", tab:"", filter:"רעננה"},
     {branch:"שטח", name:"שטח צפון", tab:"", filter:"צפון"},
     {branch:"שטח", name:"שטח ג'וליס", tab:"", filter:"ג'וליס"},
-    {branch:"שטח", name:"שטח כללי", tab:"", filter:""}
+    {branch:"שטח", name:"שטח כללי", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"דולפין נוער", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"דולפין צעירים", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"לימודי שחייה", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"שיפור סגנון", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"שיעור פרטי", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"כדור מים", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"שחייה אמנותית ילדות", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"שחייה אמנותית בוגרות", tab:"", filter:""}
   ]
 };
 const KEY = "attendance-setup-v1";
+// branches that read their athletes from another Arbox account (server script property ARBOX_KEY_<SRC>) – 20/12/2026
+const DOLPHIN_BRANCH="בריכת דולפין";
+const ARBOX_SRC={[DOLPHIN_BRANCH]:"dolphin"};
+// while "בריכת דולפין" is hidden in Settings it is left out of every list (reports, schedule, birthdays, area chips, events) – not only the main screen
+const liveBr=b=>!(b===DOLPHIN_BRANCH&&(cfg.hiddenBranches||[]).includes(b));
 const store = {
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -1362,6 +1375,8 @@ if(String(cfg.waPhone||"").replace(/\D/g,"").replace(/^0/,"972")==="972509015006
 (function(){
   if(!store.get("hb-v2",false)){ cfg.hiddenBranches=[]; store.set("hb-v2",true); if(savedCfg) store.set(KEY,cfg); }   // 15/11/2026: hiding a branch is back (Settings → "הצג במסך ראשי"); old hidden marks are cleared once
   cfg.hiddenBranches=Array.isArray(cfg.hiddenBranches)?cfg.hiddenBranches:[];
+  // "בריכת דולפין" (20/12/2026) – a new branch on the second Arbox account; hidden on every phone until it goes live (Settings → "הצג במסך ראשי")
+  if(!store.get("hb-dolphin",false)){ if(!cfg.hiddenBranches.includes(DOLPHIN_BRANCH)) cfg.hiddenBranches.push(DOLPHIN_BRANCH); if(savedCfg){ store.set(KEY,cfg); store.set("hb-dolphin",true); } }
   if(!savedCfg){ store.set("seen-locs",DEFAULTS.locations.map(l=>l.name)); return; }   // first run: defaults as they are
   const seen=store.get("seen-locs",null)||["נופית","שמשית ילדים","שמשית מאסטרס","תל אביב","כוכב יאיר"];
   let changed=false;
@@ -2627,7 +2642,7 @@ function openReport(id){
   // extra filter
   const ex=$("repExtra"); ex.innerHTML="";
   if(r.extra==="branch"){
-    const branches=[...new Set(cfg.locations.map(l=>l.branch||""))];
+    const branches=[...new Set(cfg.locations.map(l=>l.branch||""))].filter(liveBr);
     ex.innerHTML=`<label class="lbl" for="repBranch">מקום</label><select id="repBranch" class="tsel">${branches.map(b=>`<optgroup label="${esc(b?"מרחב "+b:"ללא מרחב")}">${
       cfg.locations.filter(l=>(l.branch||"")===b).map(l=>`<option value="l:${esc(l.name)}">${esc(l.name)}</option>`).join("")
     }<option value="b:${esc(b)}">כל ${esc(b?"מרחב "+b:"המקומות")}</option></optgroup>`).join("")}</select>`;
@@ -2636,12 +2651,12 @@ function openReport(id){
   } else if(r.extra==="coach"){
     ex.innerHTML=`<label class="lbl" for="repCoach">מאמן</label><select id="repCoach" class="tsel"></select>`;
   } else if(r.extra==="locs"){
-    const brs=[...new Set(cfg.locations.map(l=>l.branch||""))].filter(Boolean), myBr=(cfg.locations[current!=null?current:0]||{}).branch||"";
+    const brs=[...new Set(cfg.locations.map(l=>l.branch||""))].filter(Boolean).filter(liveBr), myBr=(cfg.locations[current!=null?current:0]||{}).branch||"";
     ex.innerHTML=`<label class="lbl" for="locBr">מרחב</label><select id="locBr" class="tsel"><option value="">כל המרחבים</option>${brs.map(b=>`<option${b===myBr&&r.id!=="map"?" selected":""}>${esc(b)}</option>`).join("")}</select>`;   // the map opens on all of Israel
   } else if(r.extra==="ses"){
     const pre=REP.sesPreset||{}; REP.sesPreset=null; REP.sesId=pre.id||null;
     const curL=(cfg.locations[current!=null?current:0]||{}).name||"", L0=pre.loc||curL;
-    const brs=[...new Set(cfg.locations.map(l=>l.branch||""))];
+    const brs=[...new Set(cfg.locations.map(l=>l.branch||""))].filter(liveBr);
     ex.innerHTML=`<label class="lbl" for="sesDate">תאריך האימון</label><input type="date" id="sesDate" value="${esc(pre.iso||todayISO())}">
       <label class="lbl" for="sesLoc" style="margin-top:8px">מקום</label><select id="sesLoc" class="tsel">${brs.map(b=>`<optgroup label="${esc(b?"מרחב "+b:"ללא מרחב")}">${cfg.locations.filter(l=>(l.branch||"")===b).map(l=>`<option${l.name===L0?" selected":""}>${esc(l.name)}</option>`).join("")}</optgroup>`).join("")}</select>
       <div id="sesPickBox" hidden><label class="lbl" for="sesPick" style="margin-top:8px">אימון</label><select id="sesPick" class="tsel"></select></div>`;
@@ -2959,7 +2974,7 @@ function repBday(){
   const staffAll=(ARB.staff||[]).filter(s=>s.active!==false), staffBd=staffAll.map(s=>({s,b:bdOf(s.birthday)})).filter(x=>x.b).map(({s,b})=>({name:normName(s.name),bd:b.bd,age:b.age>0&&b.age<110?b.age:0,phone:s.phone||"",br:[],staff:true}));
   const people=athletes.concat(staffBd);
   // branch list: app branches first, then Arbox locations of athletes outside the app's places
-  const sel=$("bdBranch"), brs=[...new Set(cfg.locations.map(l=>l.branch||"").concat(people.flatMap(p=>p.br)))].filter(Boolean);
+  const sel=$("bdBranch"), brs=[...new Set(cfg.locations.map(l=>l.branch||"").concat(people.flatMap(p=>p.br)))].filter(Boolean).filter(liveBr);
   if(sel.options.length!==brs.length){ const keep=sel.value||sel.dataset.def; sel.innerHTML=brs.map(b=>`<option>${esc(b)}</option>`).join(""); sel.value=brs.includes(keep)?keep:brs[0]; }
   const mode=(document.querySelector('input[name=bdScope]:checked')||{}).value||"br", br=sel.value, mon=+$("bdMonth").value, q=normName($("bdSearch").value);
   sel.hidden=mode!=="br"||!!q; $("bdMonth").disabled=!!q;
@@ -3386,7 +3401,7 @@ async function schLoad(force){
   return SCH.loading;
 }
 function schBranches(){
-  const bs=[...new Set(cfg.locations.map(l=>l.branch||"").concat((SCH.rows||[]).map(r=>r.branch),(SCH.arb||[]).map(s=>s.branch)))].filter(Boolean);
+  const bs=[...new Set(cfg.locations.map(l=>l.branch||"").concat((SCH.rows||[]).map(r=>r.branch),(SCH.arb||[]).map(s=>s.branch)))].filter(Boolean).filter(liveBr);
   return bs;
 }
 function schRender(){
@@ -3680,7 +3695,7 @@ async function mgLoad(force){
   catch(e){ mgStatus("לא הצלחתי לקרוא את הלשונית \""+tab+"\": "+e.message,true); throw e; }
 }
 function locOptions(sel,selected){
-  const brs=[...new Set(cfg.locations.map(l=>l.branch||""))];
+  const brs=[...new Set(cfg.locations.map(l=>l.branch||""))].filter(liveBr);
   sel.innerHTML=brs.map(b=>`<optgroup label="${esc(b?"מרחב "+b:"ללא מרחב")}">${cfg.locations.map((l,i)=>[l,i]).filter(([l])=>(l.branch||"")===b).map(([l,i])=>`<option value="${i}">${esc(l.name)}</option>`).join("")}</optgroup>`).join("");
   sel.value=String(selected);
 }
@@ -3911,7 +3926,7 @@ function areaChips(u){
     :`<span class="hint">לא הוגדר</span>`;
 }
 function areaOptions(cur){
-  const L=areaList(cur), brs=[...new Set(cfg.locations.map(l=>l.branch||""))];
+  const L=areaList(cur), brs=[...new Set(cfg.locations.map(l=>l.branch||""))].filter(liveBr);
   return `<option value="" selected>${L.length?"+ הוסף מקום נוסף…":"+ בחר מקום אימון…"}</option>`+brs.map(b=>{
     const ls=cfg.locations.filter(l=>(l.branch||"")===b&&!L.includes(l.name));
     return ls.length?`<optgroup label="${esc(b?"מרחב "+b:"ללא מרחב")}">${ls.map(l=>`<option value="${esc(l.name)}">${esc(l.name)}</option>`).join("")}</optgroup>`:""; }).join("");
@@ -4627,7 +4642,7 @@ function openEd(){ if(!coachCred()){ showToast("עריכת המערכת זמינ
 function closeEd(){ $("schedEd").hidden=true; if($("sched").hidden) document.body.classList.remove("rep-open"); SCH.rows=null; schLoad(true).then(()=>{ if(!$("sched").hidden) schRender(); }); }
 function nextDates(dayIdx,n){ const t=new Date(); t.setHours(0,0,0,0); const out=[]; for(let k=0;out.length<n&&k<60;k++){ const d=new Date(t); d.setDate(t.getDate()+k); if(d.getDay()===dayIdx) out.push(d); } return out; }
 function edRender(){
-  const rows=ED.rows||[], brs=[...new Set(cfg.locations.map(l=>l.branch||"").concat(rows.map(r=>r.branch)))].filter(Boolean);
+  const rows=ED.rows||[], brs=[...new Set(cfg.locations.map(l=>l.branch||"").concat(rows.map(r=>r.branch)))].filter(Boolean).filter(liveBr);
   if(!brs.includes(ED.br)) ED.br=brs[0]||"";
   $("edBranches").innerHTML=brs.map(b=>`<button type="button" class="${b===ED.br?"on":""}" data-b="${esc(b)}">${esc(b)}</button>`).join("");
   $("edBranches").querySelectorAll("button").forEach(b=>b.onclick=()=>{ ED.br=b.dataset.b; edRender(); });
