@@ -922,7 +922,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 20/12/2026 · אזור אימון חדש: שטח ילדים שוהם"האם התכוונת ל…"</div>
+  <div class="ver">גרסה 20/12/2026 · אזורי אימון חדשים: שוהם ילדים 6-7, שוהם ילדים 8 ומעלה"האם התכוונת ל…"</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1318,7 +1318,8 @@ const DEFAULTS = {
     {branch:"שטח", name:"שטח תל אביב", tab:"", filter:"תל אביב"},
     {branch:"שטח", name:"שטח ירושלים", tab:"", filter:"ירושלים"},
     {branch:"שטח", name:"שטח שוהם", tab:"", filter:"שוהם"},
-    {branch:"שטח", name:"שטח ילדים שוהם", tab:"", filter:"ילדים שוהם"},
+    {branch:"שטח", name:"שוהם ילדים 6-7", tab:"", filter:""},
+    {branch:"שטח", name:"שוהם ילדים 8 ומעלה", tab:"", filter:""},
     {branch:"שטח", name:"שטח השרון", tab:"", filter:"השרון"},
     {branch:"שטח", name:"שטח קדימה צורן", tab:"", filter:"קדימה"},
     {branch:"שטח", name:"שטח דרורים חמישי", tab:"", filter:"דרורים"},
@@ -1384,7 +1385,7 @@ cfg.locations.forEach(l=>{
 // "רכיבת שבת C3US" opened under עמק יזרעאל and moved to its own branch C3US (08/11/2026)
 (function(){ const i=cfg.locations.findIndex(l=>l.name==="רכיבת שבת C3US"&&l.branch!=="C3US");
   if(i>=0){ const l=cfg.locations.splice(i,1)[0]; l.branch="C3US"; cfg.locations.push(l); } })();
-const HIDDEN_LOCS=["שמשית ילדים"];          // no Shimshit kids group at the moment (08/11/2026)
+const HIDDEN_LOCS=["שמשית ילדים","שטח ילדים שוהם"];   // שטח ילדים שוהם → שוהם ילדים 6-7 / 8 ומעלה (20/12/2026)          // no Shimshit kids group at the moment (08/11/2026)
 cfg.locations=cfg.locations.filter(l=>!HIDDEN_LOCS.includes(l.name));
 let current = null;        // selected location index
 let people = [];           // [{name, sub}]
@@ -1542,7 +1543,6 @@ function arbInLoc(u,loc){
   // "איזור אימון" in Arbox (custom field, comma-separated) adds the athlete to every place named there
   if(areaList(u.area).includes(n)) return true;
   if(loc.branch==="C3US") return false;   // C3US places: only athletes whose "איזור אימון" names the place (not the Emek Yizrael קריטריום group)
-  if(n==="שטח ילדים שוהם") return has(/ילדים/)&&has(/שוהם/);   // "חוג אופניים לילדים פעם בשבוע - שוהם" (20/12/2026)
   if(isOffLoc(loc)){ const off=ps.filter(p=>/שטח/.test(p)), k=(loc.filter||n.replace(/^שטח\s*/,"")).trim();
     return k&&k!=="כללי"?off.some(p=>p.includes(k)):(!String(u.area||"").split(",").some(x=>/^שטח/.test(x.trim()))&&off.some(p=>!OFF_KEYS.some(w=>p.includes(w)))); }   // "שטח כללי": only riders with no off-road area set in Arbox
   const fw=(loc.filter||"").split(/\s+/).filter(Boolean);
