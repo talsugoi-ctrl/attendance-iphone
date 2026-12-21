@@ -922,7 +922,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 21/12/2026 · בריכת דולפין מחוברת ל-Arbox 2 (מוסתר)"האם התכוונת ל…"</div>
+  <div class="ver">גרסה 21/12/2026 · בריכת דולפין: לשונית בגליון לספורטאים שלא ב-Arbox 2 (מוסתר)"האם התכוונת ל…"</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1604,7 +1604,7 @@ async function arbEnsure(){
 // places managed outside Arbox (כוכב יאיר – managed by the community centre): always from the sheet
 // branch → sheet tab for athletes who are not (yet) in Arbox. The tab has columns "שם" and "מקומות אימון"
 // (comma-separated place names); they are added to the Arbox list of every place named in their row.
-const SHEET_EXTRA_TAB={"C3US":"C3US","חיפה":"חיפה","עמק יזרעאל":"שמשית","שטח":"שטח","נתניה/פולג":"פולג"};   // שמשית: athletes not active in Arbox, listed in the tab with "מקומות אימון"
+const SHEET_EXTRA_TAB={"C3US":"C3US","חיפה":"חיפה","עמק יזרעאל":"שמשית","שטח":"שטח","נתניה/פולג":"פולג","בריכת דולפין":"בריכת דולפין"};   // שמשית: athletes not active in Arbox, listed in the tab with "מקומות אימון"
 // every extra tab is read for every place: an athlete listed there can train in another branch too (e.g. Haifa kids at נתניה/פולג)
 async function sheetExtra(loc){
   if(!cfg.sheetUrl) return [];
