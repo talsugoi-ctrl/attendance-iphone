@@ -66,6 +66,8 @@ input[type=date],input[type=text],input[type=url],input[type=search],input[type=
 .cbr{position:relative}.cbr-btn{width:100%;text-align:right;font:inherit;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}.cbr-btn::after{content:"▾";float:left;color:var(--muted)}
 .cbr-pan{margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--card,var(--bg));padding:6px;max-height:300px;overflow:auto}.cbr-pan label{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:8px;cursor:pointer}.cbr-pan label:hover{background:var(--chip)}.cbr-pan input{width:20px;height:20px}
 .tag.cbr-t{background:var(--chip);color:var(--muted)}
+body.dolphin-only details.sg[data-g=branches]{display:none}
+.mrg{display:flex;align-items:center;gap:8px;margin:0 0 10px}.mrg-btn{flex:1;font:inherit;font-size:.95em;padding:9px 12px;border-radius:12px;border:1.5px dashed var(--line);background:var(--bg);color:var(--fg);cursor:pointer;text-align:right}.mrg-btn[aria-pressed=true]{border-style:solid;border-color:var(--accent);color:var(--accent);font-weight:700}.mrg-hint{font-size:.85em;color:var(--muted);margin:-4px 0 10px}
 .sh-note{display:block;margin-top:3px;font-size:.8rem;font-weight:600;color:#1d4f9c}.sh-note.sh-chk{color:#9a3412}
 .rep-warn{padding:10px 12px;border-radius:12px;background:#ffedd5;color:#9a3412;border:1px solid #fdba74;font-weight:700}
 .exc-ok{margin-inline-start:auto;min-height:34px;padding:4px 12px;font-size:.85rem}
@@ -923,7 +925,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 21/12/2026 · מרחב בריכת דולפין גלוי לכולם</div>
+  <div class="ver">גרסה 21/12/2026 · בריכת דולפין: רק המרחב שלהם, שחייה כברירת מחדל</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1346,10 +1348,15 @@ const KEY = "attendance-setup-v1";
 // branches that read their athletes from another Arbox account (server script property ARBOX_KEY_<SRC>) – 20/12/2026
 const DOLPHIN_BRANCH="בריכת דולפין";
 const ARBOX_SRC={[DOLPHIN_BRANCH]:"dolphin"};
+// the coaches of "בריכת דולפין" (21/12/2026). Logged in as one of them, the phone shows only that branch – every other branch
+// stays hidden on every screen and can't be shown again from Settings (the branches section is not shown to them).
+const DOLPHIN_COACHES=["אילונה מורבין יונה","מאיה דורף","עדן עצמוני","נטלי הלפרט","מור בן אהרון","ירין","אדווה גולני","יגאל שייכט","מקס לנדאו","סשה סוחרבסקי","מיכל מוגילביץ'","אבי דוידסון","יסמין פושקריוב"];
+function dolphinOnly(){ try{ const r=JSON.parse(localStorage.getItem("coach-cred")||"null"); return !!(r&&r.token&&DOLPHIN_COACHES.includes(String(r.name||"").replace(/\s+/g," ").trim())); }catch(e){ return false; } }
 // Arbox 2 membership type → training area in "בריכת דולפין" (Natalie's group names, 21/12/2026)
 const DOLPHIN_MEM_AREA=[[/שחייה\s*אומנותית\s*-?\s*נבחרת\s*קטנות/,"נבחרת ילדות"],[/שחייה\s*אומנותית\s*-?\s*נבחרת/,"נבחרת בוגרות"],[/שחייה\s*אומנותית\s*[-–]?\s*חוג\s*מתחילות/,"חוג אומנותית מתחילות"]];
 // while "בריכת דולפין" is hidden in Settings it is left out of every list (reports, schedule, birthdays, area chips, events) – not only the main screen
-const liveBr=b=>!(b===DOLPHIN_BRANCH&&(cfg.hiddenBranches||[]).includes(b));
+const liveBr=b=>dolphinOnly()?b===DOLPHIN_BRANCH:!(b===DOLPHIN_BRANCH&&(cfg.hiddenBranches||[]).includes(b));
+function hiddenBrs(){ return dolphinOnly()?[...new Set(cfg.locations.map(l=>l.branch||""))].filter(b=>b!==DOLPHIN_BRANCH):(cfg.hiddenBranches||[]); }
 const store = {
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -1464,7 +1471,7 @@ function fmtDate(v){
 // training camp: the coach picks one or more מרחבים (not a place); the list = everyone in all their places
 let campBranches=[], campOpen=false, campLoadSeq=0;
 function renderCampBranches(box){
-  const hidden=cfg.hiddenBranches||[], all=[...new Set(cfg.locations.map(l=>l.branch||"").filter(b=>b&&!hidden.includes(b)))];
+  const hidden=hiddenBrs(), all=[...new Set(cfg.locations.map(l=>l.branch||"").filter(b=>b&&!hidden.includes(b)))];
   const w=document.createElement("div"); w.className="cbr";
   const btn=document.createElement("button"); btn.type="button"; btn.className="cbr-btn"; btn.setAttribute("aria-expanded",String(campOpen));
   btn.textContent=campBranches.length?campBranches.map(b=>"מרחב "+b).join(", "):"בחר מרחבים למחנה…";
@@ -1490,24 +1497,66 @@ async function loadCampPeople(){
   keep.forEach(n=>{ if(people.some(p=>p.name===n)||trials.includes(n)) selected.add(n); });
   setStatus(`${people.length} ספורטאים · מחנה אימונים · ${campBranches.map(b=>"מרחב "+b).join(", ")}`); renderRoster(); updateCount(); syncResult();
 }
+// merge (איחוד אזורים, 21/12/2026): one training for several places, of one מרחב or of several.
+// The list = everyone in all the chosen places; Moran's system gets one report per place, each athlete under the place they belong to.
+let merge=false, mergeLocs=[], mergeInner=false, mergeLoadSeq=0;
+const isMerge=()=>merge&&!isCamp()&&mergeLocs.length>1;
+function mergeName(i){ const l=cfg.locations[i]||{}; return l.name||""; }
+function mergeTitle(){   // "דולפינים + כריש (מרחב בריכת דולפין) · נופית (מרחב עמק יזרעאל)"
+  const g=new Map(); mergeLocs.forEach(i=>{ const b=cfg.locations[i].branch||""; if(!g.has(b)) g.set(b,[]); g.get(b).push(cfg.locations[i].name); });
+  return [...g.entries()].map(([b,ns])=>ns.join(" + ")+(b?` (מרחב ${b})`:"")).join(" · ");
+}
+function mergeOff(){ merge=false; mergeLocs=[]; mergeLoadSeq++; }
+async function loadMergePeople(){
+  const seq=++mergeLoadSeq, keep=new Set(selected), locs=mergeLocs.slice(), m=new Map();
+  mergeInner=true;
+  try{
+    for(const i of locs){ if(seq!==mergeLoadSeq) return; current=i;
+      try{ await loadPeople(); }catch(e){}
+      if(seq!==mergeLoadSeq) return;
+      people.forEach(p=>{ const o=m.get(p.name); if(o){ if(!o.mAreas.includes(cfg.locations[i].name)) o.mAreas.push(cfg.locations[i].name); } else m.set(p.name,Object.assign({},p,{mLoc:i,mAreas:[cfg.locations[i].name]})); }); }
+  } finally { if(seq===mergeLoadSeq) mergeInner=false; }
+  current=locs[0]; people=[...m.values()].sort((a,b)=>a.name.localeCompare(b.name,"he"));
+  keep.forEach(n=>{ if(people.some(p=>p.name===n)||trials.includes(n)) selected.add(n); });
+  setStatus(`${people.length} ספורטאים · איחוד ${locs.length} אזורים · ${mergeTitle()}`); renderRoster(); updateCount(); syncResult();
+}
+function areaOf(p){ return isMerge()&&p&&p.mLoc!=null&&mergeLocs.includes(p.mLoc)?p.mLoc:current; }   // trials and guests: the first chosen place
+function renderMergeBar(box){
+  const w=document.createElement("div"); w.className="mrg";
+  const b=document.createElement("button"); b.type="button"; b.className="mrg-btn"; b.setAttribute("aria-pressed",String(merge));
+  b.textContent=merge?`🔗 איחוד אזורים פעיל – נבחרו ${mergeLocs.length} (לחץ לביטול)`:"🔗 איחוד כמה אזורים לאימון אחד";
+  b.onclick=()=>{
+    if(merge){ const first=mergeLocs[0]; mergeOff(); current=first!=null?first:null; renderLocs(); if(current!=null) loadPeople(); return; }
+    merge=true; mergeLocs=current!=null?[current]:[]; renderLocs();
+  };
+  w.appendChild(b); box.appendChild(w);
+  if(merge){ const h=document.createElement("div"); h.className="mrg-hint"; h.textContent="בחר כמה אזורים, מאותו מרחב או ממרחבים שונים. כל ספורטאי יירשם במערכת תחת האזור שלו."; box.appendChild(h); }
+}
 function renderLocs(){
+  document.body.classList.toggle("dolphin-only",dolphinOnly());
   const box=$("locs"); box.innerHTML=""; setTimeout(()=>{ try{ regLinkSync(); }catch(e){} },0);
   if(isCamp()){ renderCampBranches(box); return; }
+  renderMergeBar(box);
   const groups=new Map();
-  const hidden=cfg.hiddenBranches||[];
+  const hidden=hiddenBrs();
   cfg.locations.forEach((l,i)=>{const k=l.branch||"";if(hidden.includes(k))return;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i);});
   if(!groups.size){ const e=document.createElement("div"); e.className="hint"; e.textContent="לא נבחר אף מרחב. סמן מרחבים בהגדרות (⚙)."; box.appendChild(e); return; }
   groups.forEach((idxs,br)=>{
     const g=document.createElement("section"); g.className="branch";
-    const active=idxs.includes(current); if(active) g.classList.add("active");
+    const active=merge?idxs.some(i=>mergeLocs.includes(i)):idxs.includes(current); if(active) g.classList.add("active");
     const h=document.createElement("h2"); h.className="branch-name"; h.textContent=br?"מרחב "+br:"מקומות נוספים"; g.appendChild(h);
     const row=document.createElement("div"); row.className="locs";
     idxs.forEach(i=>{
       const l=cfg.locations[i];
       const b=document.createElement("button");
       b.type="button"; b.className="loc"; b.textContent=l.name;
-      b.setAttribute("aria-pressed", String(i===current));
-      b.onclick=()=>{if(current!==i){trials=[];guests=[];} current=i;
+      b.setAttribute("aria-pressed", String(merge?mergeLocs.includes(i):i===current));
+      b.onclick=()=>{
+        if(l.branch===DOLPHIN_BRANCH&&!$("ttype").value){ $("ttype").value="שחייה"; $("ttype").classList.remove("missing"); }   // בריכת דולפין: swimming by default
+        if(merge){ mergeLocs=mergeLocs.includes(i)?mergeLocs.filter(x=>x!==i):mergeLocs.concat([i]);
+          if(!mergeLocs.length){ mergeLoadSeq++; current=null; trials=[]; guests=[]; selected.clear(); people=[]; $("roster").innerHTML=""; $("resultCard").hidden=true; setStatus("בחר אזור אחד או יותר כדי לטעון את רשימת הספורטאים."); updateCount(); renderLocs(); return; }
+          current=mergeLocs[0]; renderLocs(); loadPeople(); return; }
+        if(current!==i){trials=[];guests=[];} current=i;
         if(isOffLoc(l)&&!$("ttype").value){ $("ttype").value="רכיבת שטח"; $("ttype").classList.remove("missing"); }   // off-road places: default type
         renderLocs(); loadPeople();};
       row.appendChild(b);
@@ -1718,6 +1767,7 @@ async function arboxRoster(loc){
 }
 async function loadPeople(){
   if(current==null) return;
+  if(isMerge()&&!mergeInner) return loadMergePeople();
   const loc=cfg.locations[current];
   const cacheKey="roster:"+loc.name;
   [...selected].forEach(n=>{if(!trials.includes(n)) selected.delete(n);}); $("resultCard").hidden=true;
@@ -1950,9 +2000,10 @@ function renderRoster(){
     const nm=document.createElement("span"); nm.className="nm"; nm.textContent=p.name;
     if(p.trial){const t=document.createElement("span");t.className="tag";t.textContent="ניסיון";nm.appendChild(t);}
     if(isBd(p)){const t=document.createElement("span");t.className="tag bday";t.textContent="🎂 יום הולדת היום";t.title="יום הולדת היום – מזל טוב!";nm.appendChild(t);}
+    if(p.mAreas&&isMerge()){const t=document.createElement("span");t.className="tag cbr-t";t.textContent=p.mAreas.join(", ");nm.appendChild(t);}
     if(p.campBr&&campBranches.length>1){const t=document.createElement("span");t.className="tag cbr-t";t.textContent=p.campBr.join(", ");nm.appendChild(t);}
     if(p.guest){const t=document.createElement("span");t.className="tag guest";t.textContent="נוסף לאימון";nm.appendChild(t);}
-    const L0=cfg.locations[current]||{}, na=!p.arbox&&!p.guest&&noArb(p.name,L0.name,L0.branch,p.trial);
+    const L0=cfg.locations[areaOf(p)]||{}, na=!p.arbox&&!p.guest&&noArb(p.name,L0.name,L0.branch,p.trial);
     if(na){const t=document.createElement("span");t.className="tag noarb";t.textContent="🚩 לא ב-Arbox";t.title="בגיליון בלבד – לבדיקת מורן";nm.appendChild(t);}
     else if(p.sheet){const t=document.createElement("span");t.className="tag sh";t.textContent="גיליון";t.title="עדיין לא ב-Arbox – רשום/ה בלשונית C3US בגיליון";nm.appendChild(t);}
     if(p.arbox){const t=document.createElement("span");t.className="tag arb";t.textContent="Arbox";t.title="הפרטים נלקחו מ-Arbox";t.setAttribute("aria-label","מ-Arbox");nm.appendChild(t);}
@@ -2016,7 +2067,7 @@ function updateCount(){
 }
 // the list changed after the message was built → rebuild it, so nobody is left out of WhatsApp or the report
 let msgEdited=false, builtSig="";
-function listSig(){ return [current, BDAY.md+":"+BDAY.ids.size, trainingDate(), $("ttype").value, isCamp()?JSON.stringify(campDays())+campBranches.join(","):"", ...[...selected].sort()].join("|"); }
+function listSig(){ return [current, BDAY.md+":"+BDAY.ids.size, trainingDate(), $("ttype").value, isCamp()?JSON.stringify(campDays())+campBranches.join(","):"", isMerge()?mergeLocs.join(","):"", ...[...selected].sort()].join("|"); }
 function syncResult(){
   if($("resultCard").hidden||current==null) return;
   if(!selected.size){ $("resultCard").hidden=true; return; }
@@ -2056,7 +2107,7 @@ function coachName(){ return $("coach").value.trim(); }
 // coach names – one spelling each (first + last name), so the reports count every coach once
 const COACHES=["טל שלם","רוברט נביאליק","ג׳וש","דרור","סמי בן עטר","אסף אשכנזי","אדר כהן","ניצן נרקיס","תמיר רבינוביץ","איתן דהאן","אמנון ישראלי","שהם פדר","ליהי הראל","מורן כפתורי","גיא כפתורי","טל כפתורי","ספי בר חי","נחשון וגמיסטר","יואב לביא","צביקה לוין","יניב אלון","עומר מירון","ניר רייכמן",
   // בריכת דולפין (21/12/2026)
-  "אילונה מורבין יונה","מאיה דורף","עדן עצמוני","נטלי הלפרט","מור בן אהרון","ירין","אדווה גולני","יגאל שייכט","מקס לנדאו","סשה סוחרבסקי","מיכל מוגילביץ'","אבי דוידסון"];
+  ...DOLPHIN_COACHES];
 const COACH_FIX={"אסף":"אסף אשכנזי","תמיר":"תמיר רבינוביץ","דרור יועץ עסקי":"דרור"};
 const coachFix=n=>COACH_FIX[normName(n)]||normName(n);
 function coachList(){ return [...new Set(COACHES.concat(store.get("coach-arbox",[]),store.get("coach-custom",[])).map(coachFix).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"he")); }
@@ -2113,11 +2164,15 @@ $("shareBtn").onclick=async()=>{
 function buildMessage(){
   const L=cfg.locations[current], loc=L.name+(L.branch?` (מרחב ${L.branch})`:"");
   const chosen=allPeople().filter(p=>selected.has(p.name));
-  const naOf=p=>!p.arbox&&noArb(p.name,L.name,L.branch,p.trial), nNa=isCamp()?0:chosen.filter(naOf).length;
+  const naOf=p=>{ const A=cfg.locations[areaOf(p)]||L; return !p.arbox&&noArb(p.name,A.name,A.branch,p.trial); }, nNa=isCamp()?0:chosen.filter(naOf).length;
+  const line=(p,i)=>`${i+1}. ${overInfo(p)?"📍 ":""}${!isCamp()&&naOf(p)?"🚩 ":""}${p.name}${p.trial?" (ניסיון)":""}${!isCamp()&&naOf(p)?" – לבדיקת מורן: לא ב-Arbox":""}${p.dep?" "+depNote(p):""}${isBd(p)?" 🎂 יום הולדת שמח!":""}`;
   const lines=chosen.map((p,i)=>`${i+1}. ${overInfo(p)?"📍 ":""}${!isCamp()&&naOf(p)?"🚩 ":""}${p.name}${p.trial?" (ניסיון)":""}${!isCamp()&&naOf(p)?" – לבדיקת מורן: לא ב-Arbox":""}${p.dep?" "+depNote(p):""}${isBd(p)?" 🎂 יום הולדת שמח!":""}`);
   const nTrial=chosen.filter(p=>p.trial).length;
   const nOver=chosen.filter(p=>overInfo(p)).length;
   const total=`*סה״כ נכחו: ${chosen.length} משתתפים*`+(nTrial?`\n(מתוכם ${nTrial} באימון ניסיון)`:"")+(nOver?`\n📍 = עבר/ה את המכסה השבועית (${nOver})`:"")+(nNa?`\n🚩 = לבדיקת מורן – בגיליון בלבד, לא ב-Arbox (${nNa})`:"");
+  if(isMerge()){ let k=0; const parts=mergeLocs.map(i=>({i,ps:chosen.filter(p=>areaOf(p)===i)})).filter(x=>x.ps.length);
+    const body=parts.map(x=>`_${cfg.locations[x.i].name}:_\n`+x.ps.map(p=>line(p,k++)).join("\n")).join("\n\n");
+    return `*נוכחות אימון משותף – ${mergeTitle()}*\n📅 ${fmtDate(trainingDate())}\n${TYPE_ICON[$("ttype").value]||"🏅"} סוג אימון: ${$("ttype").value}\n👤 מאמן: ${coachName()}\n⏱️ זמן אימון מתוכנן: ${durWords(durHours())}${durHours()%1||durHours()>3?` (${durHours()} ש׳)`:""}\n\n${body}\n\n${total}`; }
   if(isCamp()){ const days=campDays().filter(x=>+x.dur>0), loc=campBranches.map(b=>"מרחב "+b).join(", ");
     return `*נוכחות מחנה אימונים – ${loc}*\n📅 ${fmtDate(days[0].iso)} – ${fmtDate(days[days.length-1].iso)}\n⛺ סוג אימון: ${CAMP}\n👤 מאמן: ${coachName()}\n⏱️ שעות לפי יום:\n${days.map(x=>`   • ${fmtDate(x.iso)}: ${x.dur} ש׳`).join("\n")}\n*סה״כ ${campTotal()} שעות ב-${days.length} ימים*\n\n${lines.join("\n")}\n\n${total}`; }
   return `*נוכחות אימון – ${loc}*\n📅 ${fmtDate(trainingDate())}\n${TYPE_ICON[$("ttype").value]||"🏅"} סוג אימון: ${$("ttype").value}\n👤 מאמן: ${coachName()}\n⏱️ זמן אימון מתוכנן: ${durWords(durHours())}${durHours()%1||durHours()>3?` (${durHours()} ש׳)`:""}\n\n${lines.join("\n")}\n\n${total}`;
@@ -2128,6 +2183,9 @@ function makeReport(){
   const L=cfg.locations[current];
   const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), date:dmyOf(trainingDate()), branch:L.branch||"", location:L.name,
     type:$("ttype").value, coach:coachName(), duration:durHours(), people:allPeople().filter(p=>selected.has(p.name)).map(p=>({name:p.name,sub:(p.sub||"")+(p.dep?` · ${depNote(p)}`:""),trial:!!p.trial}))};
+  if(isMerge()){ const ch=allPeople().filter(p=>selected.has(p.name));
+    r.parts=mergeLocs.map(i=>({location:cfg.locations[i].name,branch:cfg.locations[i].branch||"",people:r.people.filter((x,k)=>areaOf(ch[k])===i)})).filter(x=>x.people.length);
+    r.location=mergeLocs.map(mergeName).join(" + "); r.branch=[...new Set(mergeLocs.map(i=>cfg.locations[i].branch||""))].join(", "); }
   if(isCamp()){ const days=campDays().filter(x=>+x.dur>0); r.camp=days.map(x=>({date:dmyOf(x.iso),dur:+x.dur})); r.location=CAMP; r.branch=campBranches.join(", "); if(days.length) r.date=dmyOf(days[0].iso); r.duration=campTotal(); }
   return r;
 }
@@ -2173,6 +2231,13 @@ setInterval(()=>{ if(outbox().length) flushOutbox(); },60000);
 setTimeout(()=>{ netBar(); flushOutbox(); },2500);
 function sendLog(){
   const url=scriptUrl(); if(!url||!report) return;
+  if(report.parts){ const R=report, subs=mergeReports(R); subs.forEach(outboxPut);
+    if(!navigator.onLine){ sync(`📴 אין קליטה – הדיווח (${subs.length} אזורים) נשמר בטלפון וישלח אוטומטית כשתחזור קליטה.`); return; }
+    sync(`מעדכן את המערכת של מורן… (${subs.length} אזורים)`);
+    flushOutbox().then(()=>{ const left=outbox().filter(x=>x.campOf===R.id).length;
+      if(!left){ R.done=true; sync(`המערכת של מורן עודכנה ✓ (${subs.map(x=>x.location+": "+x.people.length).join(", ")})`,"ok"); loadWeekLog(); }
+      else sync(`📴 ${left} מתוך ${subs.length} אזורים עדיין לא נשלחו. הם שמורים בטלפון וישלחו שוב אוטומטית.`,"err",true); });
+    return; }
   if(report.camp){ const R=report, subs=campReports(R); subs.forEach(outboxPut);
     if(!navigator.onLine){ sync(`📴 אין קליטה – ${subs.length} ימי המחנה נשמרו בטלפון וישלחו אוטומטית כשתחזור קליטה.`); return; }
     sync(`מעדכן את המערכת של מורן… (${subs.length} ימים)`);
@@ -2187,7 +2252,7 @@ function sendLog(){
   tries=0; clearTimeout(verifyT); verifyT=setTimeout(verifyLog,3500);
 }
 async function verifyLog(){
-  if(!report||answer!==true||report.camp) return;
+  if(!report||answer!==true||report.camp||report.parts) return;
   const url=scriptUrl();
   try{
     const r=await jsonp(cb=>`${url}${url.includes("?")?"&":"?"}callback=${cb}&payload=${encodeURIComponent(JSON.stringify({action:"status",id:report.id}))}`,15000);
@@ -2242,7 +2307,8 @@ function buildResult(scroll){
   report=makeReport(); answer=null;
   // same training already written to Moran's system → the new report replaces that one (not other groups).
   // Same training = same date, place, training type and coach: a swim after a ride at the same place that day is a NEW report (08/12: Robert's 01/12 ride was lost this way)
-  if(report.camp){ if(prev&&prevSent&&prev.camp&&prev.location===report.location) report.campPrev=prev.camp.map((d,i)=>({date:d.date,id:prev.id+"-"+(i+1)})); }
+  if(report.parts){ if(prev&&prevSent&&prev.parts&&prev.date===report.date&&prev.type===report.type&&prev.coach===report.coach) report.partsPrev=prev.parts.map((x,i)=>({location:x.location,id:prev.id+"-"+(i+1)})); }
+  else if(report.camp){ if(prev&&prevSent&&prev.camp&&prev.location===report.location) report.campPrev=prev.camp.map((d,i)=>({date:d.date,id:prev.id+"-"+(i+1)})); }
   else if(prev&&prevSent&&prev.date===report.date&&prev.location===report.location&&prev.type===report.type&&prev.coach===report.coach) report.replaces=prev.replaces&&!prev.done?prev.replaces:prev.id; clearTimeout(verifyT); $("syncStatus").hidden=true;
   const m=buildMessage();
   $("msg").value=m; msgEdited=false; $("staleNote").hidden=true; builtSig=listSig();
@@ -2282,7 +2348,7 @@ function campRender(){
 let campWas=false;
 function campToggle(){
   const on=isCamp(); $("campBox").hidden=!on;
-  if(on!==campWas){ campWas=on; campOpen=on&&!campBranches.length; current=null; trials=[]; guests=[]; selected.clear(); people=[]; $("roster").innerHTML=""; $("resultCard").hidden=true; updateCount();
+  if(on!==campWas){ campWas=on; campOpen=on&&!campBranches.length; current=null; mergeOff(); trials=[]; guests=[]; selected.clear(); people=[]; $("roster").innerHTML=""; $("resultCard").hidden=true; updateCount();
     $("locs").previousElementSibling.textContent=on?"מרחבים (אפשר לבחור כמה)":"מקום האימון";
     renderLocs(); if(on&&campBranches.length) loadCampPeople(); else setStatus(on?"בחר מרחב אחד או יותר כדי לטעון את רשימת הספורטאים.":"בחר מקום אימון כדי לטעון את רשימת הנרשמים."); } $("date").parentElement.hidden=on; $("dur").closest(".dur").parentElement.hidden=on;
   if(on){ if(!$("campFrom").value) $("campFrom").value=trainingDate(); if(!$("campTo").value||$("campTo").value<$("campFrom").value) $("campTo").value=$("campFrom").value; campRender(); }
@@ -2293,6 +2359,10 @@ $("campRows").addEventListener("input",e=>{ const i=e.target.closest("input[data
 function campReports(r){   // one report per camp day, each with its own date and hours
   return r.camp.map((d,i)=>{ const o=Object.assign({},r,{id:r.id+"-"+(i+1),date:d.date,duration:d.dur,campOf:r.id}); delete o.camp; delete o.campPrev; delete o.replaces;
     const old=(r.campPrev||[]).find(x=>x.date===d.date); if(old) o.replaces=old.id; return o; }).filter(o=>o.duration>0);
+}
+function mergeReports(r){   // one report per chosen place, each athlete under their own place
+  return r.parts.map((x,i)=>{ const o=Object.assign({},r,{id:r.id+"-"+(i+1),location:x.location,branch:x.branch,people:x.people,campOf:r.id}); delete o.parts; delete o.partsPrev; delete o.replaces;
+    const old=(r.partsPrev||[]).find(y=>y.location===x.location); if(old) o.replaces=old.id; return o; });
 }
 $("confirmBtn").onclick=()=>{
   if(!coachName()){ $("coachSel").classList.add("missing"); showToast("בחר את שם המאמן מהרשימה (או \"הוספה ידנית\")"); $("coachSel").focus(); $("coachSel").scrollIntoView({behavior:"smooth",block:"center"}); return; }
@@ -2427,7 +2497,7 @@ function openSetupAt(g){ $("setupBtn").onclick(); const d=document.querySelector
 $("cancelSetup").onclick=()=>$("setup").close();
 $("saveSetup").onclick=()=>{
   const dc=draftToConfig(), locs=dc.locations;
-  const prevLoc=current!=null?cfg.locations[current]:null;
+  const prevLoc=current!=null?cfg.locations[current]:null, prevMerge=merge?mergeLocs.map(i=>cfg.locations[i]):null;
   cfg={hiddenBranches:dc.hidden, sheetUrl:$("sheetUrl").value.trim()||DEFAULTS.sheetUrl, waPhone:$("waPhone").value.trim()||DEFAULTS.waPhone, waName:$("waName").value.trim(), waRules:waRulesRead(), waPhone2:$("waPhone2").value.trim(), rosterSource:$("rosterSource").value, locations:locs.length?locs:DEFAULTS.locations};
   store.set(KEY,cfg);
   const ec=emgCfg(); emgSave(Object.assign(ec,{clubName:$("emgClubNameIn").value.trim()||"גיא כפתורי",clubPhone:$("emgClubPhoneIn").value.trim()||"052-2549591",beachName:$("emgBeachNameIn").value.trim(),beachPhone:$("emgBeachPhoneIn").value.trim(),toName:$("emgToNameIn").value.trim(),toPhone:$("emgToPhoneIn").value.trim()}));
@@ -2435,12 +2505,14 @@ $("saveSetup").onclick=()=>{
   $("setup").close();
   // keep the chosen location if it still exists and its branch is still shown
   current=null;
-  if(prevLoc){ const k=cfg.locations.findIndex(l=>l.name===prevLoc.name&&l.branch===prevLoc.branch); if(k>=0&&!cfg.hiddenBranches.includes(cfg.locations[k].branch||"")) current=k; }
+  if(prevLoc){ const k=cfg.locations.findIndex(l=>l.name===prevLoc.name&&l.branch===prevLoc.branch); if(k>=0&&!hiddenBrs().includes(cfg.locations[k].branch||"")) current=k; }
+  if(prevMerge){ mergeLocs=prevMerge.map(o=>cfg.locations.findIndex(l=>l.name===o.name&&l.branch===o.branch)).filter(k=>k>=0&&!hiddenBrs().includes(cfg.locations[k].branch||"")); current=mergeLocs.length?mergeLocs[0]:null; mergeLoadSeq++; }
   if(current==null){ trials=[]; guests=[]; selected.clear(); people=[]; $("roster").innerHTML=""; $("resultCard").hidden=true; setStatus("בחר מקום אימון כדי לטעון את רשימת הנרשמים."); updateCount(); }
   renderLocs(); if(isCamp()) loadCampPeople(); else if(current!=null) loadPeople();
 };
 
 renderLocs();
+if(dolphinOnly()&&!$("ttype").value) $("ttype").value="שחייה";   // בריכת דולפין coaches: swimming by default
 showDateText();
 // installable app: register the offline helper when served from a web address
 if("serviceWorker" in navigator && location.protocol==="https:"){
@@ -3515,7 +3587,7 @@ function athOpenLinked(){
 }
 setInterval(athOpenLinked,1000);
 // ---------- main screen: "send a sign-up link" for the chosen place and date ----------
-function regLinkSync(){ const b=$("regLinkBtn"); if(b) b.hidden=current==null||(typeof isCamp==="function"&&isCamp()); }
+function regLinkSync(){ const b=$("regLinkBtn"); if(b) b.hidden=current==null||(typeof isCamp==="function"&&isCamp())||(typeof isMerge==="function"&&isMerge()); }
 function regLinkSessions(){
   const L=cfg.locations[current], iso=trainingDate(), d=new Date(iso+"T12:00:00"), dmy=dmyOf(iso);
   return (SCH.rows||[]).filter(x=>{
@@ -3590,7 +3662,7 @@ function schUse(x){
   if(x.coach){ $("coach").value=coachFix(x.coach); store.set("coach",$("coach").value); coachSync(); }
   const d=hmDur(x.start,x.end); if(d){ $("dur").value=d; showDur(); }
   closeSched();
-  if(i>=0){ if(current!==i){ trials=[]; guests=[]; } current=i; renderLocs(); loadPeople(); setTimeout(()=>$("rosterCard").scrollIntoView({behavior:"smooth"}),150); }
+  if(i>=0){ if(current!==i){ trials=[]; guests=[]; } mergeOff(); current=i; renderLocs(); loadPeople(); setTimeout(()=>$("rosterCard").scrollIntoView({behavior:"smooth"}),150); }
   else showToast(`לא מצאתי מקום אימון "${want}" – בחר מקום ידנית`);
   syncResult&&syncResult();
 }
@@ -4241,12 +4313,21 @@ async function gateCoachGo(){
     gateMsg("השרת לא זמין: "+e.message);
   } finally { $("gCoachGo").disabled=false; }
 }
+function dolphinApply(){   // a branch that is now hidden can't stay chosen
+  if(!dolphinOnly()){ renderLocs(); return; }
+  if(!$("ttype").value){ $("ttype").value="שחייה"; $("ttype").classList.remove("missing"); }   // their trainings are swimming by default
+  const bad=i=>i!=null&&(cfg.locations[i]||{}).branch!==DOLPHIN_BRANCH;
+  if(merge){ mergeLocs=mergeLocs.filter(i=>!bad(i)); if(bad(current)) current=mergeLocs.length?mergeLocs[0]:null; }
+  if(bad(current)){ current=null; trials=[]; guests=[]; selected.clear(); people=[]; $("roster").innerHTML=""; $("resultCard").hidden=true; setStatus("בחר מקום אימון כדי לטעון את רשימת הנרשמים."); updateCount(); }
+  if(isCamp()) campBranches=campBranches.filter(b=>b===DOLPHIN_BRANCH);
+  renderLocs();
+}
 function coachEnter(r){
   if(store.get(LINK_KEY,"")==="athlete") store.set(LINK_KEY,"");   // a coach login frees the phone from the athlete-only link
   store.set(COACH_KEY,r); if(gateOn()) roleSet({role:"coach",name:r.name}); try{ sessionStorage.setItem("coach-ok","1"); }catch(e){}
   $("gCoachPw").value=""; $("gate").hidden=true; document.body.classList.remove("gated","ath-mode"); $("ath").hidden=true;
   if(r.name&&(!$("coach").value||gateOn())){ $("coach").value=coachFix(r.name); store.set("coach",$("coach").value); coachSync(); }
-  regApply();
+  regApply(); dolphinApply();
   if(!gateOn()) showToast(`✓ מחובר/ת כמאמן: ${r.name}. נרשמים מראש יסומנו ברשימת הנוכחות`,true);
 }
 async function gateAthGo(){
