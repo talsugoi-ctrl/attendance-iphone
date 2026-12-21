@@ -923,7 +923,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 21/12/2026 · 12 מאמני בריכת דולפין ברשימת המאמנים (+ אבי דוידסון)</div>
+  <div class="ver">גרסה 21/12/2026 · מרחב בריכת דולפין גלוי לכולם</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1383,7 +1383,8 @@ if(String(cfg.waPhone||"").replace(/\D/g,"").replace(/^0/,"972")==="972509015006
   if(!store.get("hb-v2",false)){ cfg.hiddenBranches=[]; store.set("hb-v2",true); if(savedCfg) store.set(KEY,cfg); }   // 15/11/2026: hiding a branch is back (Settings → "הצג במסך ראשי"); old hidden marks are cleared once
   cfg.hiddenBranches=Array.isArray(cfg.hiddenBranches)?cfg.hiddenBranches:[];
   // "בריכת דולפין" (20/12/2026) – a new branch on the second Arbox account; hidden on every phone until it goes live (Settings → "הצג במסך ראשי")
-  if(!store.get("hb-dolphin",false)){ if(!cfg.hiddenBranches.includes(DOLPHIN_BRANCH)) cfg.hiddenBranches.push(DOLPHIN_BRANCH); if(savedCfg){ store.set(KEY,cfg); store.set("hb-dolphin",true); } }
+  // בריכת דולפין was hidden while it was being set up – shown to everyone from 21/12/2026 (once per phone; Settings → "הצג במסך ראשי" can still hide it)
+  if(!store.get("hb-dolphin-show",false)){ cfg.hiddenBranches=cfg.hiddenBranches.filter(b=>b!==DOLPHIN_BRANCH); if(savedCfg) store.set(KEY,cfg); store.set("hb-dolphin-show",true); }
   if(!savedCfg){ store.set("seen-locs",DEFAULTS.locations.map(l=>l.name)); return; }   // first run: defaults as they are
   const seen=store.get("seen-locs",null)||["נופית","שמשית ילדים","שמשית מאסטרס","תל אביב","כוכב יאיר"];
   let changed=false;
