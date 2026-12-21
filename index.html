@@ -922,7 +922,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 21/12/2026 · בריכת דולפין: נבחרת בוגרות, נבחרת ילדות, חוג אומנותית מתחילות (מוסתר)"האם התכוונת ל…"</div>
+  <div class="ver">גרסה 21/12/2026 · בריכת דולפין מחוברת ל-Arbox 2 (מוסתר)"האם התכוונת ל…"</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1666,7 +1666,29 @@ async function arbAttach(list){
 }
 // a place whose list comes from Arbox on this phone
 function isArbLoc(l){ return (cfg.rosterSource||"arbox")==="arbox"&&!SHEET_ONLY.test(l.name); }
+// a second Arbox account (ARBOX_SRC, e.g. בריכת דולפין): its own list, saved per account (21/12/2026)
+async function arbEnsureSrc(src){
+  ARB.src=ARB.src||{}; const cur=ARB.src[src];
+  if(cur&&Date.now()-(cur.at||0)<10*60*1000) return cur.users;
+  const saved=store.get("arb-lite-"+src,null);
+  if(!navigator.onLine&&saved&&Array.isArray(saved.users)) return (ARB.src[src]={at:Date.now()-9*60*1000,users:saved.users}).users;
+  const u=scriptUrl();
+  try{
+    const r=await jsonp(cb=>`${u}${u.includes("?")?"&":"?"}callback=${cb}&payload=${encodeURIComponent(JSON.stringify({action:"arboxRoster",src}))}`,saved?15000:60000);
+    if(!r||!r.ok||!Array.isArray(r.users)) throw new Error((r&&r.error)||"אין תשובה מ-Arbox");
+    ARB.src[src]={at:Date.now(),users:r.users}; store.set("arb-lite-"+src,{at:Date.now(),users:r.users}); return r.users;
+  }catch(e){ if(saved&&Array.isArray(saved.users)) return (ARB.src[src]={at:Date.now()-9*60*1000,users:saved.users}).users; throw e; }
+}
 async function arboxRoster(loc){
+  const src=ARBOX_SRC[loc.branch];
+  if(src){                                            // places of another Arbox account: only by its "איזור אימון" field
+    const users=await arbEnsureSrc(src), out=[], seen=new Set();
+    users.filter(u=>u.active&&areaList(u.area).includes(loc.name)).forEach(u=>{
+      const sub=arbProgs(u).filter(p=>!/הקמת לקוח|ייעוץ|חסות/.test(p)).join(" + ");
+      arbNames(u).forEach(n=>{ if(!seen.has(n)){ seen.add(n); out.push({name:n,sub,phone:u.phone,arbox:u.id,src,dep:null,shared:arbShared(u,n)}); } });
+    });
+    return out.sort((a,b)=>a.name.localeCompare(b.name,"he"));
+  }
   if(!(await arbEnsure())) return null;              // no access code on this phone
   const out=[], seen=new Set();
   ARB.lite.filter(u=>u.active).forEach(u=>{
@@ -2571,7 +2593,7 @@ async function repLoad(force){
       // places that work against Arbox: their registered list comes from Arbox (same list as attendance marking)
       let arbN=0, arbErr="";
       for(const loc of cfg.locations){
-        if(!isArbLoc(loc)) continue;
+        if(!isArbLoc(loc)||!liveBr(loc.branch||"")) continue;   // a hidden branch (בריכת דולפין) is not loaded
         try{ const list=await arboxRoster(loc);
           if(list) (await sheetExtra(loc)).forEach(p=>{ if(!list.some(q=>q.name===p.name)) list.push(p); });
           if(list&&list.length){ arbN++; for(let i=roster.length-1;i>=0;i--) if(roster[i].loc===loc.name) roster.splice(i,1);
