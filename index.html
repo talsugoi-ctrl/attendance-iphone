@@ -923,7 +923,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 21/12/2026 · 🚩 ספורטאי גיליון שלא ב-Arbox מסומנים לבדיקת מורן (חוץ מכוכב יאיר)</div>
+  <div class="ver">גרסה 21/12/2026 · בריכת דולפין: אזור אימון חדש "לימוד שחייה"</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1331,6 +1331,7 @@ const DEFAULTS = {
     {branch:"בריכת דולפין", name:"פיראנה", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"דולפינים", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"כריש", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"לימוד שחייה", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"שיפור סגנון שחייה", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"אימון שחייה", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"כדור מים", tab:"", filter:""},
@@ -1398,12 +1399,12 @@ if(String(cfg.waPhone||"").replace(/\D/g,"").replace(/^0/,"972")==="972509015006
   if(changed) store.set(KEY,cfg);
 })();
 // "בריכת דולפין" places = the Arbox 2 training areas (21/12/2026, Tal) – the branch is rebuilt once on every phone, in this order
-(function(){ if(store.get("dolphin-v6",false)) return;   // v6 (21/12/2026): artistic swimming places renamed to Natalie's groups (נבחרת בוגרות / נבחרת ילדות / חוג אומנותית מתחילות)
+(function(){ if(store.get("dolphin-v7",false)) return;   // v7 (21/12/2026): + לימוד שחייה · v6 (21/12/2026): artistic swimming places renamed to Natalie's groups (נבחרת בוגרות / נבחרת ילדות / חוג אומנותית מתחילות)
   const D=DEFAULTS.locations.filter(l=>l.branch===DOLPHIN_BRANCH), at=cfg.locations.findIndex(l=>l.branch===DOLPHIN_BRANCH);
   cfg.locations=cfg.locations.filter(l=>l.branch!==DOLPHIN_BRANCH);
   cfg.locations.splice(at<0?cfg.locations.length:at,0,...D.map(l=>Object.assign({},l)));
   const seen=store.get("seen-locs",null); if(seen){ D.forEach(l=>{ if(!seen.includes(l.name)) seen.push(l.name); }); store.set("seen-locs",seen); }
-  if(savedCfg){ store.set(KEY,cfg); store.set("dolphin-v6",true); } })();
+  if(savedCfg){ store.set(KEY,cfg); store.set("dolphin-v7",true); } })();
 // the sheet keeps both Shimshit groups in one tab named "שמשית" – fix older saved settings
 cfg.locations.forEach(l=>{
   if(l.tab==="שמשית ילדים"&&!l.filter){l.tab="שמשית";l.filter="ילדים";}
