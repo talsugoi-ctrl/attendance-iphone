@@ -922,7 +922,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 21/12/2026 · בריכת דולפין: 11 אזורי אימון (מוסתר)"האם התכוונת ל…"</div>
+  <div class="ver">גרסה 21/12/2026 · בריכת דולפין: נבחרת בוגרות, נבחרת ילדות, חוג אומנותית מתחילות (מוסתר)"האם התכוונת ל…"</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1333,9 +1333,9 @@ const DEFAULTS = {
     {branch:"בריכת דולפין", name:"שיפור סגנון שחייה", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"אימון שחייה", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"כדור מים", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"שחייה אומנותית - חוג מתחילות", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"שחייה אומנותית - נבחרת קטנות", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"שחייה אומנותית - נבחרת", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"חוג אומנותית מתחילות", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"נבחרת ילדות", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"נבחרת בוגרות", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"מאסטרס", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"שחיית בוקר", tab:"", filter:""}
   ]
@@ -1344,6 +1344,8 @@ const KEY = "attendance-setup-v1";
 // branches that read their athletes from another Arbox account (server script property ARBOX_KEY_<SRC>) – 20/12/2026
 const DOLPHIN_BRANCH="בריכת דולפין";
 const ARBOX_SRC={[DOLPHIN_BRANCH]:"dolphin"};
+// Arbox 2 membership type → training area in "בריכת דולפין" (Natalie's group names, 21/12/2026)
+const DOLPHIN_MEM_AREA=[[/שחייה\s*אומנותית\s*-?\s*נבחרת\s*קטנות/,"נבחרת ילדות"],[/שחייה\s*אומנותית\s*-?\s*נבחרת/,"נבחרת בוגרות"],[/שחייה\s*אומנותית\s*[-–]?\s*חוג\s*מתחילות/,"חוג אומנותית מתחילות"]];
 // while "בריכת דולפין" is hidden in Settings it is left out of every list (reports, schedule, birthdays, area chips, events) – not only the main screen
 const liveBr=b=>!(b===DOLPHIN_BRANCH&&(cfg.hiddenBranches||[]).includes(b));
 const store = {
@@ -1395,12 +1397,12 @@ if(String(cfg.waPhone||"").replace(/\D/g,"").replace(/^0/,"972")==="972509015006
   if(changed) store.set(KEY,cfg);
 })();
 // "בריכת דולפין" places = the Arbox 2 training areas (21/12/2026, Tal) – the branch is rebuilt once on every phone, in this order
-(function(){ if(store.get("dolphin-v5",false)) return;   // v5 (21/12/2026): פיראנה, דולפינים, כריש first; no כיתת ספורט 1, no שחייה
+(function(){ if(store.get("dolphin-v6",false)) return;   // v6 (21/12/2026): artistic swimming places renamed to Natalie's groups (נבחרת בוגרות / נבחרת ילדות / חוג אומנותית מתחילות)
   const D=DEFAULTS.locations.filter(l=>l.branch===DOLPHIN_BRANCH), at=cfg.locations.findIndex(l=>l.branch===DOLPHIN_BRANCH);
   cfg.locations=cfg.locations.filter(l=>l.branch!==DOLPHIN_BRANCH);
   cfg.locations.splice(at<0?cfg.locations.length:at,0,...D.map(l=>Object.assign({},l)));
   const seen=store.get("seen-locs",null); if(seen){ D.forEach(l=>{ if(!seen.includes(l.name)) seen.push(l.name); }); store.set("seen-locs",seen); }
-  if(savedCfg){ store.set(KEY,cfg); store.set("dolphin-v5",true); } })();
+  if(savedCfg){ store.set(KEY,cfg); store.set("dolphin-v6",true); } })();
 // the sheet keeps both Shimshit groups in one tab named "שמשית" – fix older saved settings
 cfg.locations.forEach(l=>{
   if(l.tab==="שמשית ילדים"&&!l.filter){l.tab="שמשית";l.filter="ילדים";}
