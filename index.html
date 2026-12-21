@@ -922,7 +922,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 20/12/2026 · מרחב חדש: בריכת דולפין (מוסתר)"האם התכוונת ל…"</div>
+  <div class="ver">גרסה 21/12/2026 · בריכת דולפין: 12 אזורי אימון לפי Arbox 2 (מוסתר)"האם התכוונת ל…"</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1327,14 +1327,18 @@ const DEFAULTS = {
     {branch:"שטח", name:"שטח צפון", tab:"", filter:"צפון"},
     {branch:"שטח", name:"שטח ג'וליס", tab:"", filter:"ג'וליס"},
     {branch:"שטח", name:"שטח כללי", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"דולפין נוער", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"דולפין צעירים", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"לימודי שחייה", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"שיפור סגנון", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"שיעור פרטי", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"חוג שחייה", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"שחייה", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"כיתת ספורט 1", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"פיראנה", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"דולפינים", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"כריש", tab:"", filter:""},
     {branch:"בריכת דולפין", name:"כדור מים", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"שחייה אמנותית ילדות", tab:"", filter:""},
-    {branch:"בריכת דולפין", name:"שחייה אמנותית בוגרות", tab:"", filter:""}
+    {branch:"בריכת דולפין", name:"שחייה אומנותית - חוג מתחילות", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"שחייה אומנותית - נבחרת קטנות", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"שחייה אומנותית - נבחרת", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"מאסטרס", tab:"", filter:""},
+    {branch:"בריכת דולפין", name:"שחיית בוקר", tab:"", filter:""}
   ]
 };
 const KEY = "attendance-setup-v1";
@@ -1391,6 +1395,13 @@ if(String(cfg.waPhone||"").replace(/\D/g,"").replace(/^0/,"972")==="972509015006
   store.set("seen-locs",seen);
   if(changed) store.set(KEY,cfg);
 })();
+// "בריכת דולפין" places = the Arbox 2 training areas (21/12/2026, Tal) – the branch is rebuilt once on every phone, in this order
+(function(){ if(store.get("dolphin-v2",false)) return;
+  const D=DEFAULTS.locations.filter(l=>l.branch===DOLPHIN_BRANCH), at=cfg.locations.findIndex(l=>l.branch===DOLPHIN_BRANCH);
+  cfg.locations=cfg.locations.filter(l=>l.branch!==DOLPHIN_BRANCH);
+  cfg.locations.splice(at<0?cfg.locations.length:at,0,...D.map(l=>Object.assign({},l)));
+  const seen=store.get("seen-locs",null); if(seen){ D.forEach(l=>{ if(!seen.includes(l.name)) seen.push(l.name); }); store.set("seen-locs",seen); }
+  if(savedCfg){ store.set(KEY,cfg); store.set("dolphin-v2",true); } })();
 // the sheet keeps both Shimshit groups in one tab named "שמשית" – fix older saved settings
 cfg.locations.forEach(l=>{
   if(l.tab==="שמשית ילדים"&&!l.filter){l.tab="שמשית";l.filter="ילדים";}
