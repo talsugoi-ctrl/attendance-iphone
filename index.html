@@ -925,7 +925,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 21/12/2026 · בריכת דולפין: רק המרחב שלהם, שחייה כברירת מחדל</div>
+  <div class="ver">גרסה 21/12/2026 · נטלי הלפרט רואה גם את מרחב נתניה/פולג</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1351,12 +1351,15 @@ const ARBOX_SRC={[DOLPHIN_BRANCH]:"dolphin"};
 // the coaches of "בריכת דולפין" (21/12/2026). Logged in as one of them, the phone shows only that branch – every other branch
 // stays hidden on every screen and can't be shown again from Settings (the branches section is not shown to them).
 const DOLPHIN_COACHES=["אילונה מורבין יונה","מאיה דורף","עדן עצמוני","נטלי הלפרט","מור בן אהרון","ירין","אדווה גולני","יגאל שייכט","מקס לנדאו","סשה סוחרבסקי","מיכל מוגילביץ'","אבי דוידסון","יסמין פושקריוב"];
+// a Dolphin coach who also coaches in another branch sees that branch too (21/12/2026, Tal)
+const DOLPHIN_EXTRA_BR={"נטלי הלפרט":["נתניה/פולג"]};
+function dolphinBrs(){ let n=""; try{ const r=JSON.parse(localStorage.getItem("coach-cred")||"null"); n=String((r&&r.name)||"").replace(/\s+/g," ").trim(); }catch(e){} return [DOLPHIN_BRANCH].concat(DOLPHIN_EXTRA_BR[n]||[]); }
 function dolphinOnly(){ try{ const r=JSON.parse(localStorage.getItem("coach-cred")||"null"); return !!(r&&r.token&&DOLPHIN_COACHES.includes(String(r.name||"").replace(/\s+/g," ").trim())); }catch(e){ return false; } }
 // Arbox 2 membership type → training area in "בריכת דולפין" (Natalie's group names, 21/12/2026)
 const DOLPHIN_MEM_AREA=[[/שחייה\s*אומנותית\s*-?\s*נבחרת\s*קטנות/,"נבחרת ילדות"],[/שחייה\s*אומנותית\s*-?\s*נבחרת/,"נבחרת בוגרות"],[/שחייה\s*אומנותית\s*[-–]?\s*חוג\s*מתחילות/,"חוג אומנותית מתחילות"]];
 // while "בריכת דולפין" is hidden in Settings it is left out of every list (reports, schedule, birthdays, area chips, events) – not only the main screen
-const liveBr=b=>dolphinOnly()?b===DOLPHIN_BRANCH:!(b===DOLPHIN_BRANCH&&(cfg.hiddenBranches||[]).includes(b));
-function hiddenBrs(){ return dolphinOnly()?[...new Set(cfg.locations.map(l=>l.branch||""))].filter(b=>b!==DOLPHIN_BRANCH):(cfg.hiddenBranches||[]); }
+const liveBr=b=>dolphinOnly()?dolphinBrs().includes(b):!(b===DOLPHIN_BRANCH&&(cfg.hiddenBranches||[]).includes(b));
+function hiddenBrs(){ return dolphinOnly()?[...new Set(cfg.locations.map(l=>l.branch||""))].filter(b=>!dolphinBrs().includes(b)):(cfg.hiddenBranches||[]); }
 const store = {
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -4316,10 +4319,10 @@ async function gateCoachGo(){
 function dolphinApply(){   // a branch that is now hidden can't stay chosen
   if(!dolphinOnly()){ renderLocs(); return; }
   if(!$("ttype").value){ $("ttype").value="שחייה"; $("ttype").classList.remove("missing"); }   // their trainings are swimming by default
-  const bad=i=>i!=null&&(cfg.locations[i]||{}).branch!==DOLPHIN_BRANCH;
+  const bad=i=>i!=null&&!dolphinBrs().includes((cfg.locations[i]||{}).branch);
   if(merge){ mergeLocs=mergeLocs.filter(i=>!bad(i)); if(bad(current)) current=mergeLocs.length?mergeLocs[0]:null; }
   if(bad(current)){ current=null; trials=[]; guests=[]; selected.clear(); people=[]; $("roster").innerHTML=""; $("resultCard").hidden=true; setStatus("בחר מקום אימון כדי לטעון את רשימת הנרשמים."); updateCount(); }
-  if(isCamp()) campBranches=campBranches.filter(b=>b===DOLPHIN_BRANCH);
+  if(isCamp()) campBranches=campBranches.filter(b=>dolphinBrs().includes(b));
   renderLocs();
 }
 function coachEnter(r){
