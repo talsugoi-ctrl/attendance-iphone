@@ -467,6 +467,13 @@ body.gated .wrap,body.gated .bar,body.ath-mode .wrap,body.ath-mode .bar{display:
 .ath-tabs button{border:0;background:none;font:700 .8rem var(--body);color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .ath-tabs button b{font-size:21px}.ath-tabs button.on{color:var(--accent)}
 .sheetov{position:fixed;inset:0;z-index:90;background:rgba(5,15,30,.55);display:flex;align-items:flex-end;justify-content:center}
+.mon-btn{background:color-mix(in srgb,#0a6aa8 14%,var(--surface));border:1.5px solid #0a6aa8;color:var(--fg);font-weight:700}
+.mon-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;padding:2px}
+.mon-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card,var(--surface))}
+.mon-n{flex:1;min-width:0;font-weight:600}.mon-n .tag{white-space:nowrap}
+#monC,#monN{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line,#ccc);font:inherit;background:var(--card,var(--surface));color:var(--fg)}.mon-n small{display:block;font-weight:400;opacity:.7;font-size:.78rem}
+.mon-b{display:flex;gap:4px;flex:none}.mon-s{min-width:40px;height:36px;border-radius:10px;border:1.5px solid var(--line,#ccc);background:transparent;font-size:1.05rem;cursor:pointer;opacity:.45}
+.mon-s.on{opacity:1;border-color:#0a6aa8;background:color-mix(in srgb,#0a6aa8 16%,var(--surface))}
 .sheetov .sh{width:min(560px,100%);max-height:92vh;overflow-y:auto;background:var(--surface);border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
 .sheetov h2{margin:0;font:800 1.15rem var(--display);text-align:center}
 .sheetov .muted{color:var(--muted);font-size:.88rem;text-align:center}
@@ -835,6 +842,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
   <div class="netbar" id="netBar" role="status" hidden></div>
 
   <section class="card" id="sessionCard">
+    <button type="button" class="btn mon-btn" id="monBtn" hidden>📅 דוח חודשי לקבוצה – מי ממשיך, מי חדש ומי ירד</button>
     <div>
       <label class="lbl" for="date">תאריך האימון</label>
       <input type="date" id="date">
@@ -925,7 +933,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 21/12/2026 · נטלי הלפרט רואה גם את מרחב נתניה/פולג</div>
+  <div class="ver">גרסה 22/12/2026 · 📅 דוח חודשי לקבוצה בבריכת דולפין (יגאל שייכט, נטלי הלפרט)</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -5967,6 +5975,96 @@ async function cpCxSend(c,o){
   }catch(e){ if(!e.auth) showToast("השרת לא זמין: "+e.message); } finally{ CP.busy=false; }
 }
 
+
+// ---------- 📅 monthly group report (בריכת דולפין, 22/12/2026) ----------
+// יגאל שייכט / נטלי הלפרט report once a month, per training area, who stays, who is new and who left – instead of marking every session
+const MON_COACHES=["יגאל שייכט","נטלי הלפרט","טל שלם"];
+const MON_ST={"נשאר":"✓ נשאר/ה","חדש":"🆕 חדש/ה","ירד":"⬇️ ירד/ה"};
+const MON_HE=["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+function monCoach(){ const c=coachCred(); return c&&MON_COACHES.includes(String(c.coachName||"").replace(/\s+/g," ").trim())?c.coachName:""; }
+function monVis(){ const b=$("monBtn"); if(b) b.hidden=!monCoach(); }
+function monYm(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
+function monLabel(ym){ return MON_HE[+ym.slice(5,7)-1]+" "+ym.slice(0,4); }
+function monOpen(){
+  if(!monCoach()){ showToast("הדוח החודשי פתוח רק ל: "+MON_COACHES.join(", ")+" (אחרי התחברות כמאמן)"); return; }
+  const now=new Date(), prev=new Date(now.getFullYear(),now.getMonth()-1,1), def=now.getDate()<=10?monYm(prev):monYm(now);
+  const areas=cfg.locations.filter(l=>l.branch===DOLPHIN_BRANCH);
+  const ov=sheetOpen(`<h2>📅 דוח חודשי – ${esc(DOLPHIN_BRANCH)}</h2>
+    <p class="hint">פעם בחודש: מי ממשיך, מי חדש ומי ירד. הרשימה נטענת מ-Arbox ומהדוח של החודש הקודם – מתקנים רק את מה שלא נכון.</p>
+    <label class="lbl" for="monM">חודש</label><select id="monM" class="tsel">${[monYm(prev),monYm(now)].map(m=>`<option value="${m}"${m===def?" selected":""}>${monLabel(m)}</option>`).join("")}</select>
+    <label class="lbl" for="monA">אזור אימון</label><select id="monA" class="tsel"><option value="">בחר…</option>${areas.map(l=>`<option>${esc(l.name)}</option>`).join("")}</select>
+    <div id="monBody"></div>
+    <button type="button" class="btn" id="monX">סגור</button>`);
+  ov.querySelector("#monX").onclick=()=>ov.remove();
+  const load=()=>{ const a=ov.querySelector("#monA").value; if(a) monLoad(ov,ov.querySelector("#monM").value,areas.find(l=>l.name===a)); else ov.querySelector("#monBody").innerHTML=""; };
+  ov.querySelector("#monM").onchange=load; ov.querySelector("#monA").onchange=load;
+}
+async function monLoad(ov,ym,loc){
+  const body=ov.querySelector("#monBody"); body.innerHTML=`<div class="hint">⏳ טוען את רשימת ${esc(loc.name)}…</div>`;
+  let roster=[], srv=null;
+  try{
+    const [r,s,x]=await Promise.all([arboxRoster(loc).catch(()=>null),scriptCall({action:"monthlyGet",month:ym,area:loc.name}),sheetExtra(loc).catch(()=>[])]);
+    roster=(r||[]).map(p=>({name:p.name,arb:true})); (x||[]).forEach(p=>{ if(!roster.some(q=>q.name===p.name)) roster.push({name:p.name,arb:false}); }); srv=s;
+  }catch(e){ body.innerHTML=`<div class="rep-warn">לא נטען: ${esc(e.message)}</div>`; return; }
+  const att=srv.attended||{}, prev=new Map((srv.prev||[]).map(x=>[x.name,x.st])), cur=new Map((srv.cur||[]).map(x=>[x.name,x.st]));
+  const hasPrev=prev.size>0, inRoster=n=>roster.some(p=>p.name===n), names=new Set();
+  roster.forEach(p=>names.add(p.name)); prev.forEach((st,n)=>{ if(st!=="ירד") names.add(n); }); Object.keys(att).forEach(n=>names.add(n)); cur.forEach((st,n)=>names.add(n));
+  const rows=[...names].map(n=>{
+    let st, why="";
+    if(cur.has(n)) st=cur.get(n);
+    else if(att[n]){ st=hasPrev&&!prev.has(n)?"חדש":"נשאר"; why=`הגיע/ה ${att[n]} פעמים החודש`; }
+    else if(inRoster(n)) st=hasPrev&&!prev.has(n)?"חדש":"נשאר";
+    else { st="ירד"; why="לא נמצא/ת באזור ב-Arbox ולא הגיע/ה החודש – לבדיקה"; }
+    return {n,st,why,arb:arbKnown(n,DOLPHIN_BRANCH)!==false,inArea:inRoster(n)&&roster.find(p=>p.name===n).arb};
+  }).sort((a,b)=>a.n.localeCompare(b.n,"he"));
+  const M={ym,loc,rows,meta:srv.meta,hasPrev};
+  monRender(ov,M);
+}
+function monRender(ov,M){
+  const body=ov.querySelector("#monBody"), cnt=k=>M.rows.filter(r=>r.st===k).length;
+  const allNames=[...new Set(((ARB.src&&ARB.src.dolphin&&ARB.src.dolphin.users)||[]).filter(u=>u.active).flatMap(u=>arbNames(u)))].sort((a,b)=>a.localeCompare(b,"he"));
+  body.innerHTML=`${M.meta?`<div class="rep-warn">כבר נשלח דוח ל${esc(monLabel(M.ym))} (${esc(M.meta.coach)}, ${esc(M.meta.at)}). שליחה חוזרת תחליף אותו.</div>`:""}
+    ${M.hasPrev?"":`<p class="hint">💡 זה הדוח הראשון של האזור – כל מי שרשום ב-Arbox מסומן "נשאר". מתקנים ושולחים.</p>`}
+    <div class="hint"><b>✓ ${cnt("נשאר")}</b> נשארים · <b>🆕 ${cnt("חדש")}</b> חדשים · <b>⬇️ ${cnt("ירד")}</b> ירדו</div>
+    <div class="mon-list">${M.rows.map((r,i)=>`<div class="mon-row"><div class="mon-n">${esc(r.n)}${r.arb?"":` <span class="tag noarb">🚩 לא ב-Arbox</span>`}${r.why?`<small>${esc(r.why)}</small>`:""}</div>
+      <div class="mon-b">${Object.keys(MON_ST).map(k=>`<button type="button" class="mon-s${r.st===k?" on":""}" data-i="${i}" data-s="${k}" title="${MON_ST[k]}">${MON_ST[k].split(" ")[0]}</button>`).join("")}</div></div>`).join("")}</div>
+    <label class="lbl" for="monAdd">➕ הוספת ספורטאי/ת חדש/ה</label>
+    <div style="display:flex;gap:8px"><input type="text" id="monAdd" list="monAddL" placeholder="שם מ-Arbox או שם חדש" style="flex:1"><button type="button" class="btn" id="monAddB" style="width:auto">הוסף</button></div>
+    <datalist id="monAddL">${allNames.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+    <label class="lbl" for="monC">כמה אימונים העברת ב${esc(monLabel(M.ym))}?</label><input type="number" id="monC" min="0" max="60" inputmode="numeric" value="${esc((M.meta&&M.meta.count)||"")}">
+    <label class="lbl" for="monN">הערה (לא חובה)</label><input type="text" id="monN" maxlength="300" value="${esc((M.meta&&M.meta.note)||"")}">
+    <button type="button" class="btn primary" id="monGo">📤 אשר ושלח למורן</button>`;
+  body.querySelectorAll(".mon-s").forEach(b=>b.onclick=()=>{ M.rows[+b.dataset.i].st=b.dataset.s; M.count=body.querySelector("#monC").value; M.note=body.querySelector("#monN").value; monRender(ov,M); if(M.count!=null) body.querySelector("#monC").value=M.count; if(M.note!=null) body.querySelector("#monN").value=M.note; });
+  body.querySelector("#monAddB").onclick=()=>{ const n=body.querySelector("#monAdd").value.replace(/\s+/g," ").trim(); if(!n) return; if(M.rows.some(r=>r.n===n)){ showToast(n+" כבר ברשימה"); return; }
+    M.count=body.querySelector("#monC").value; M.note=body.querySelector("#monN").value;
+    M.rows.push({n,st:"חדש",why:"נוסף/ה ידנית",arb:arbKnown(n,DOLPHIN_BRANCH)!==false,inArea:false}); monRender(ov,M); body.querySelector("#monC").value=M.count; body.querySelector("#monN").value=M.note; };
+  body.querySelector("#monGo").onclick=()=>monSend(ov,M);
+}
+function monText(M,count,note){
+  const by=k=>M.rows.filter(r=>r.st===k);
+  const st=by("נשאר"), nw=by("חדש"), out=by("ירד");
+  return [`*📅 דוח חודשי – ${M.loc.name}*`,`🗓️ ${monLabel(M.ym)}`,`👤 מאמן: ${monCoach()}`,count!==""?`🏊 אימונים שהועברו: ${count}`:"",
+    `✓ ממשיכים (${st.length}): ${st.map(r=>r.n+(r.arb?"":" 🚩")).join(", ")||"—"}`,
+    nw.length?`\n🆕 *חדשים (${nw.length}):*\n${nw.map(r=>"• "+r.n+(r.arb?"":" – 🚩 לא ב-Arbox, צריך לפתוח כרטיס ומנוי")).join("\n")}`:"🆕 חדשים: אין",
+    out.length?`\n⬇️ *ירדו (${out.length}):*\n${out.map(r=>"• "+r.n+(r.inArea?" – ⚠️ עדיין רשום/ה באזור ב-Arbox":"")).join("\n")}`:"⬇️ ירדו: אין",
+    note?`\n📝 ${note}`:""].filter(Boolean).join("\n");
+}
+async function monSend(ov,M){
+  const body=ov.querySelector("#monBody"), b=body.querySelector("#monGo"), count=body.querySelector("#monC").value.trim(), note=body.querySelector("#monN").value.trim();
+  if(!M.rows.length){ showToast("אין ספורטאים בדוח"); return; }
+  b.disabled=true; b.textContent="שולח…";
+  try{
+    await scriptCall({action:"monthlySave",month:M.ym,area:M.loc.name,branch:M.loc.branch,count,note,rows:M.rows.map(r=>({n:r.n,s:r.st,a:r.arb}))});
+    const t=monText(M,count,note);
+    body.innerHTML=`<div class="rep-ok" style="padding:10px;border-radius:12px;background:color-mix(in srgb,#2e7d32 14%,var(--surface))">✓ הדוח של ${esc(M.loc.name)} ל${esc(monLabel(M.ym))} נשמר במערכת של מורן</div>
+      <textarea id="monT" rows="12" style="width:100%;font:inherit;padding:10px;border-radius:12px">${esc(t)}</textarea>
+      <a class="btn wa" id="monWa" target="_blank" rel="noopener">🟢 שלח בוואטסאפ</a><button type="button" class="btn" id="monCp">📋 העתק</button>`;
+    const ta=body.querySelector("#monT"), upd=()=>{ body.querySelector("#monWa").href="https://wa.me/?text="+encodeURIComponent(ta.value); }; upd(); ta.oninput=upd;
+    body.querySelector("#monCp").onclick=()=>{ (navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>toastOk("הועתק ✓")).catch(()=>{ ta.select(); document.execCommand("copy"); toastOk("הועתק ✓"); }); };
+  }catch(e){ b.disabled=false; b.textContent="📤 אשר ושלח למורן"; showToast("לא נשמר: "+e.message); }
+}
+document.addEventListener("DOMContentLoaded",()=>{ const b=$("monBtn"); if(b) b.onclick=monOpen; monVis(); });
+window.addEventListener("focus",monVis); setInterval(monVis,4000);
 </script>
 </body>
 </html>
