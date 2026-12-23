@@ -473,6 +473,9 @@ body.gated .wrap,body.gated .bar,body.ath-mode .wrap,body.ath-mode .bar{display:
 .mon-n{flex:1;min-width:0;font-weight:600}.mon-n .tag{white-space:nowrap}
 #monC,#monN{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line,#ccc);font:inherit;background:var(--card,var(--surface));color:var(--fg)}.mon-n small{display:block;font-weight:400;opacity:.7;font-size:.78rem}
 .mon-b{display:flex;gap:4px;flex:none}.mon-s{min-width:40px;height:36px;border-radius:10px;border:1.5px solid var(--line,#ccc);background:transparent;font-size:1.05rem;cursor:pointer;opacity:.45}
+.mon-row{flex-wrap:wrap}.mon-injd{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.85rem;padding-top:4px;border-top:1px dashed var(--line,#ddd)}
+.mon-injd input[type=date]{padding:4px 6px;border-radius:8px;border:1px solid var(--line,#ccc);font:inherit;background:var(--card,var(--surface));color:var(--fg)}.mon-injd input:disabled{opacity:.4}
+.mon-inj.on{border-color:#c2410c!important;background:color-mix(in srgb,#c2410c 16%,var(--surface))!important}
 .mon-s.on{opacity:1;border-color:#0a6aa8;background:color-mix(in srgb,#0a6aa8 16%,var(--surface))}
 .sheetov .sh{width:min(560px,100%);max-height:92vh;overflow-y:auto;background:var(--surface);border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
 .sheetov h2{margin:0;font:800 1.15rem var(--display);text-align:center}
@@ -933,7 +936,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 22/12/2026 · 📅 דוח חודשי לקבוצה בבריכת דולפין (יגאל שייכט, נטלי הלפרט)</div>
+  <div class="ver">גרסה 23/12/2026 · 📅 דוח חודשי: 🤕 סימון פציעה מתאריך עד תאריך (או "לא ידוע")</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -5983,6 +5986,9 @@ const MON_ST={"נשאר":"✓ נשאר/ה","חדש":"🆕 חדש/ה","ירד":"�
 const MON_HE=["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
 function monCoach(){ const c=coachCred(); return c&&MON_COACHES.includes(String(c.coachName||"").replace(/\s+/g," ").trim())?c.coachName:""; }
 function monVis(){ const b=$("monBtn"); if(b) b.hidden=!monCoach(); }
+function monDmy(d){ return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear(); }
+function monIso(t){ const a=String(t||"").split("/"); return a.length===3?`${a[2]}-${a[1].padStart(2,"0")}-${a[0].padStart(2,"0")}`:""; }
+function monDmyIso(v){ const a=String(v||"").split("-"); return a.length===3?`${a[2]}/${a[1]}/${a[0]}`:""; }
 function monYm(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
 function monLabel(ym){ return MON_HE[+ym.slice(5,7)-1]+" "+ym.slice(0,4); }
 function monOpen(){
@@ -6007,6 +6013,9 @@ async function monLoad(ov,ym,loc){
     roster=(r||[]).map(p=>({name:p.name,arb:true})); (x||[]).forEach(p=>{ if(!roster.some(q=>q.name===p.name)) roster.push({name:p.name,arb:false}); }); srv=s;
   }catch(e){ body.innerHTML=`<div class="rep-warn">לא נטען: ${esc(e.message)}</div>`; return; }
   const att=srv.attended||{}, prev=new Map((srv.prev||[]).map(x=>[x.name,x.st])), cur=new Map((srv.cur||[]).map(x=>[x.name,x.st]));
+  const injOf=new Map(), m0=new Date(+ym.slice(0,4),+ym.slice(5,7)-1,1), dmyD=t=>{ const a=String(t||"").split("/"); return a.length===3?new Date(+a[2],+a[1]-1,+a[0]):null; };
+  (srv.prev||[]).forEach(x=>{ if(x.injFrom&&(x.injTo==="לא ידוע"||!x.injTo||(dmyD(x.injTo)||0)>=m0)) injOf.set(x.name,{f:x.injFrom,t:x.injTo||"לא ידוע"}); });   // an injury that is still on carries over
+  (srv.cur||[]).forEach(x=>{ if(x.injFrom) injOf.set(x.name,{f:x.injFrom,t:x.injTo||"לא ידוע"}); else injOf.delete(x.name); });
   const hasPrev=prev.size>0, inRoster=n=>roster.some(p=>p.name===n), names=new Set();
   roster.forEach(p=>names.add(p.name)); prev.forEach((st,n)=>{ if(st!=="ירד") names.add(n); }); Object.keys(att).forEach(n=>names.add(n)); cur.forEach((st,n)=>names.add(n));
   const rows=[...names].map(n=>{
@@ -6015,7 +6024,8 @@ async function monLoad(ov,ym,loc){
     else if(att[n]){ st=hasPrev&&!prev.has(n)?"חדש":"נשאר"; why=`הגיע/ה ${att[n]} פעמים החודש`; }
     else if(inRoster(n)) st=hasPrev&&!prev.has(n)?"חדש":"נשאר";
     else { st="ירד"; why="לא נמצא/ת באזור ב-Arbox ולא הגיע/ה החודש – לבדיקה"; }
-    return {n,st,why,arb:arbKnown(n,DOLPHIN_BRANCH)!==false,inArea:inRoster(n)&&roster.find(p=>p.name===n).arb};
+    const j=injOf.get(n);
+    return {n,st,why,arb:arbKnown(n,DOLPHIN_BRANCH)!==false,inArea:inRoster(n)&&roster.find(p=>p.name===n).arb,f:j?j.f:"",t:j?j.t:"",inj:!!j};
   }).sort((a,b)=>a.n.localeCompare(b.n,"he"));
   const M={ym,loc,rows,meta:srv.meta,hasPrev};
   monRender(ov,M);
@@ -6025,16 +6035,23 @@ function monRender(ov,M){
   const allNames=[...new Set(((ARB.src&&ARB.src.dolphin&&ARB.src.dolphin.users)||[]).filter(u=>u.active).flatMap(u=>arbNames(u)))].sort((a,b)=>a.localeCompare(b,"he"));
   body.innerHTML=`${M.meta?`<div class="rep-warn">כבר נשלח דוח ל${esc(monLabel(M.ym))} (${esc(M.meta.coach)}, ${esc(M.meta.at)}). שליחה חוזרת תחליף אותו.</div>`:""}
     ${M.hasPrev?"":`<p class="hint">💡 זה הדוח הראשון של האזור – כל מי שרשום ב-Arbox מסומן "נשאר". מתקנים ושולחים.</p>`}
-    <div class="hint"><b>✓ ${cnt("נשאר")}</b> נשארים · <b>🆕 ${cnt("חדש")}</b> חדשים · <b>⬇️ ${cnt("ירד")}</b> ירדו</div>
+    <div class="hint"><b>✓ ${cnt("נשאר")}</b> נשארים · <b>🆕 ${cnt("חדש")}</b> חדשים · <b>⬇️ ${cnt("ירד")}</b> ירדו${M.rows.some(r=>r.inj)?` · <b>🤕 ${M.rows.filter(r=>r.inj).length}</b> בפציעה`:""}</div>
+    <p class="hint">🤕 = בפציעה: לוחצים ובוחרים מתאריך ועד תאריך (או "לא ידוע"). פציעה פתוחה עוברת לבד לחודש הבא.</p>
     <div class="mon-list">${M.rows.map((r,i)=>`<div class="mon-row"><div class="mon-n">${esc(r.n)}${r.arb?"":` <span class="tag noarb">🚩 לא ב-Arbox</span>`}${r.why?`<small>${esc(r.why)}</small>`:""}</div>
-      <div class="mon-b">${Object.keys(MON_ST).map(k=>`<button type="button" class="mon-s${r.st===k?" on":""}" data-i="${i}" data-s="${k}" title="${MON_ST[k]}">${MON_ST[k].split(" ")[0]}</button>`).join("")}</div></div>`).join("")}</div>
+      <div class="mon-b">${Object.keys(MON_ST).map(k=>`<button type="button" class="mon-s${r.st===k?" on":""}" data-i="${i}" data-s="${k}" title="${MON_ST[k]}">${MON_ST[k].split(" ")[0]}</button>`).join("")}<button type="button" class="mon-s mon-inj${r.inj?" on":""}" data-j="${i}" title="בפציעה">🤕</button></div>
+      ${r.inj?`<div class="mon-injd"><label>🤕 מתאריך <input type="date" data-f="${i}" value="${monIso(r.f)}"></label><label>עד <input type="date" data-t="${i}" value="${r.t==="לא ידוע"?"":monIso(r.t)}"${r.t==="לא ידוע"?" disabled":""}></label><label class="mon-unk"><input type="checkbox" data-u="${i}"${r.t==="לא ידוע"?" checked":""}> לא ידוע</label></div>`:""}</div>`).join("")}</div>
     <label class="lbl" for="monAdd">➕ הוספת ספורטאי/ת חדש/ה</label>
     <div style="display:flex;gap:8px"><input type="text" id="monAdd" list="monAddL" placeholder="שם מ-Arbox או שם חדש" style="flex:1"><button type="button" class="btn" id="monAddB" style="width:auto">הוסף</button></div>
     <datalist id="monAddL">${allNames.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
     <label class="lbl" for="monC">כמה אימונים העברת ב${esc(monLabel(M.ym))}?</label><input type="number" id="monC" min="0" max="60" inputmode="numeric" value="${esc((M.meta&&M.meta.count)||"")}">
     <label class="lbl" for="monN">הערה (לא חובה)</label><input type="text" id="monN" maxlength="300" value="${esc((M.meta&&M.meta.note)||"")}">
     <button type="button" class="btn primary" id="monGo">📤 אשר ושלח למורן</button>`;
-  body.querySelectorAll(".mon-s").forEach(b=>b.onclick=()=>{ M.rows[+b.dataset.i].st=b.dataset.s; M.count=body.querySelector("#monC").value; M.note=body.querySelector("#monN").value; monRender(ov,M); if(M.count!=null) body.querySelector("#monC").value=M.count; if(M.note!=null) body.querySelector("#monN").value=M.note; });
+  const keep=()=>{ M.count=body.querySelector("#monC").value; M.note=body.querySelector("#monN").value; }, back=()=>{ monRender(ov,M); body.querySelector("#monC").value=M.count; body.querySelector("#monN").value=M.note; };
+  body.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{ const r=M.rows[+b.dataset.j]; keep(); r.inj=!r.inj; if(r.inj&&!r.f){ r.f=monDmy(new Date()); r.t="לא ידוע"; } if(!r.inj){ r.f=""; r.t=""; } back(); });
+  body.querySelectorAll("[data-f]").forEach(x=>x.onchange=()=>{ M.rows[+x.dataset.f].f=monDmyIso(x.value); });
+  body.querySelectorAll("[data-t]").forEach(x=>x.onchange=()=>{ M.rows[+x.dataset.t].t=monDmyIso(x.value); });
+  body.querySelectorAll("[data-u]").forEach(x=>x.onchange=()=>{ const r=M.rows[+x.dataset.u]; keep(); r.t=x.checked?"לא ידוע":""; back(); });
+  body.querySelectorAll(".mon-s[data-s]").forEach(b=>b.onclick=()=>{ M.rows[+b.dataset.i].st=b.dataset.s; M.count=body.querySelector("#monC").value; M.note=body.querySelector("#monN").value; monRender(ov,M); if(M.count!=null) body.querySelector("#monC").value=M.count; if(M.note!=null) body.querySelector("#monN").value=M.note; });
   body.querySelector("#monAddB").onclick=()=>{ const n=body.querySelector("#monAdd").value.replace(/\s+/g," ").trim(); if(!n) return; if(M.rows.some(r=>r.n===n)){ showToast(n+" כבר ברשימה"); return; }
     M.count=body.querySelector("#monC").value; M.note=body.querySelector("#monN").value;
     M.rows.push({n,st:"חדש",why:"נוסף/ה ידנית",arb:arbKnown(n,DOLPHIN_BRANCH)!==false,inArea:false}); monRender(ov,M); body.querySelector("#monC").value=M.count; body.querySelector("#monN").value=M.note; };
@@ -6047,14 +6064,17 @@ function monText(M,count,note){
     `✓ ממשיכים (${st.length}): ${st.map(r=>r.n+(r.arb?"":" 🚩")).join(", ")||"—"}`,
     nw.length?`\n🆕 *חדשים (${nw.length}):*\n${nw.map(r=>"• "+r.n+(r.arb?"":" – 🚩 לא ב-Arbox, צריך לפתוח כרטיס ומנוי")).join("\n")}`:"🆕 חדשים: אין",
     out.length?`\n⬇️ *ירדו (${out.length}):*\n${out.map(r=>"• "+r.n+(r.inArea?" – ⚠️ עדיין רשום/ה באזור ב-Arbox":"")).join("\n")}`:"⬇️ ירדו: אין",
+    M.rows.some(r=>r.inj&&r.f)?`\n🤕 *בפציעה (${M.rows.filter(r=>r.inj&&r.f).length}):*\n${M.rows.filter(r=>r.inj&&r.f).map(r=>`• ${r.n} – מ-${r.f} עד ${r.t||"לא ידוע"}`).join("\n")}`:"",
     note?`\n📝 ${note}`:""].filter(Boolean).join("\n");
 }
 async function monSend(ov,M){
   const body=ov.querySelector("#monBody"), b=body.querySelector("#monGo"), count=body.querySelector("#monC").value.trim(), note=body.querySelector("#monN").value.trim();
   if(!M.rows.length){ showToast("אין ספורטאים בדוח"); return; }
+  const noF=M.rows.find(r=>r.inj&&!r.f); if(noF){ showToast(`חסר תאריך תחילת פציעה ל${noF.n}`); return; }
+  const badT=M.rows.find(r=>r.inj&&r.t&&r.t!=="לא ידוע"&&monIso(r.t)<monIso(r.f)); if(badT){ showToast(`תאריך סיום הפציעה של ${badT.n} לפני תאריך ההתחלה`); return; }
   b.disabled=true; b.textContent="שולח…";
   try{
-    await scriptCall({action:"monthlySave",month:M.ym,area:M.loc.name,branch:M.loc.branch,count,note,rows:M.rows.map(r=>({n:r.n,s:r.st,a:r.arb}))});
+    await scriptCall({action:"monthlySave",month:M.ym,area:M.loc.name,branch:M.loc.branch,count,note,rows:M.rows.map(r=>({n:r.n,s:r.st,a:r.arb,f:r.inj?r.f:"",t:r.inj?(r.t||"לא ידוע"):""}))});
     const t=monText(M,count,note);
     body.innerHTML=`<div class="rep-ok" style="padding:10px;border-radius:12px;background:color-mix(in srgb,#2e7d32 14%,var(--surface))">✓ הדוח של ${esc(M.loc.name)} ל${esc(monLabel(M.ym))} נשמר במערכת של מורן</div>
       <textarea id="monT" rows="12" style="width:100%;font:inherit;padding:10px;border-radius:12px">${esc(t)}</textarea>
