@@ -941,7 +941,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 23/12/2026 · 📅 דוח חודשי: הוספת ספורטאי שהגיע לניסיון עם טלפון (או "לא ידוע")</div>
+  <div class="ver">גרסה 23/12/2026 · 📅 דוח חודשי פתוח גם לאבי דוידסון</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -5986,7 +5986,7 @@ async function cpCxSend(c,o){
 
 // ---------- 📅 monthly group report (בריכת דולפין, 22/12/2026) ----------
 // יגאל שייכט / נטלי הלפרט report once a month, per training area, who stays, who is new and who left – instead of marking every session
-const MON_COACHES=["יגאל שייכט","נטלי הלפרט","טל שלם"];
+const MON_COACHES=["יגאל שייכט","נטלי הלפרט","אבי דוידסון","טל שלם"];
 const MON_ST={"נשאר":"✓ נשאר/ה","חדש":"🆕 חדש/ה","ירד":"⬇️ ירד/ה"};
 const MON_HE=["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
 function monCoach(){ const c=coachCred(); return c&&MON_COACHES.includes(String(c.coachName||"").replace(/\s+/g," ").trim())?c.coachName:""; }
