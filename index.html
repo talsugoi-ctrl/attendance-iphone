@@ -6070,7 +6070,7 @@ function monRender(ov,M){
 function monText(M,count,note){
   const by=k=>M.rows.filter(r=>r.st===k);
   const st=by("נשאר"), nw=by("חדש"), out=by("ירד");
-  return [`*📅 דוח חודשי – ${M.loc.name}*`,`🗓️ ${monLabel(M.ym)}`,`👤 מאמן: ${monCoach()}`,`${TYPE_ICON[M.type||"שחייה"]||"🏊"} סוג אימון: ${M.type||"שחייה"}`,count!==""?`🏊 אימונים שהועברו: ${count}`:"",
+  return [`*📅 דוח חודשי – ${M.loc.name}*`,`🗓️ ${monLabel(M.ym)}`,`👤 מאמן: ${monCoach()}`,`${TYPE_ICON[M.type||"שחייה"]||"🏊"} סוג אימון: ${M.type||"שחייה"}`,count!==""?`🔢 אימונים שהועברו: ${count}`:"",
     `✓ ממשיכים (${st.length}): ${st.map(r=>r.n+(r.arb?"":" 🚩")).join(", ")||"—"}`,
     nw.length?`\n🆕 *חדשים (${nw.length}):*\n${nw.map(r=>"• "+r.n+(r.arb?"":" – 🚩 לא ב-Arbox, צריך לפתוח כרטיס ומנוי")).join("\n")}`:"🆕 חדשים: אין",
     out.length?`\n⬇️ *ירדו (${out.length}):*\n${out.map(r=>"• "+r.n+(r.inArea?" – ⚠️ עדיין רשום/ה באזור ב-Arbox":"")).join("\n")}`:"⬇️ ירדו: אין",
