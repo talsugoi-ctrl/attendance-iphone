@@ -470,7 +470,7 @@ body.gated .wrap,body.gated .bar,body.ath-mode .wrap,body.ath-mode .bar{display:
 .mon-btn{background:color-mix(in srgb,#0a6aa8 14%,var(--surface));border:1.5px solid #0a6aa8;color:var(--fg);font-weight:700}
 .mon-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;padding:2px}
 .mon-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card,var(--surface))}
-.mon-n{flex:1;min-width:0;font-weight:600}.mon-n .tag{white-space:nowrap}
+.mon-n{flex:1;min-width:0;font-weight:600}.mon-n small.mon-ar{opacity:.85;color:#0a6aa8}.mon-n .tag{white-space:nowrap}
 #monC,#monN{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line,#ccc);font:inherit;background:var(--card,var(--surface));color:var(--fg)}.mon-n small{display:block;font-weight:400;opacity:.7;font-size:.78rem}
 .mon-b{display:flex;gap:4px;flex:none}.mon-s{min-width:40px;height:36px;border-radius:10px;border:1.5px solid var(--line,#ccc);background:transparent;font-size:1.05rem;cursor:pointer;opacity:.45}
 .mon-row{flex-wrap:wrap}.mon-injd{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.85rem;padding-top:4px;border-top:1px dashed var(--line,#ddd)}
@@ -936,7 +936,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 23/12/2026 · 📅 דוח חודשי: 🤕 סימון פציעה מתאריך עד תאריך (או "לא ידוע")</div>
+  <div class="ver">גרסה 23/12/2026 · 📅 דוח חודשי: אזורי האימון ליד כל שם, סוג אימון (ברירת מחדל שחייה), 🤕 פציעות</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -5989,6 +5989,8 @@ function monVis(){ const b=$("monBtn"); if(b) b.hidden=!monCoach(); }
 function monDmy(d){ return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear(); }
 function monIso(t){ const a=String(t||"").split("/"); return a.length===3?`${a[2]}-${a[1].padStart(2,"0")}-${a[0].padStart(2,"0")}`:""; }
 function monDmyIso(v){ const a=String(v||"").split("-"); return a.length===3?`${a[2]}/${a[1]}/${a[0]}`:""; }
+function monUsers(){ return (ARB.src&&ARB.src.dolphin&&ARB.src.dolphin.users)||[]; }
+function monTypes(){ return [...$("ttype").options].map(o=>o.value).filter(v=>v&&v!=="מחנה אימונים"); }   // default: שחייה
 function monYm(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
 function monLabel(ym){ return MON_HE[+ym.slice(5,7)-1]+" "+ym.slice(0,4); }
 function monOpen(){
@@ -6024,8 +6026,8 @@ async function monLoad(ov,ym,loc){
     else if(att[n]){ st=hasPrev&&!prev.has(n)?"חדש":"נשאר"; why=`הגיע/ה ${att[n]} פעמים החודש`; }
     else if(inRoster(n)) st=hasPrev&&!prev.has(n)?"חדש":"נשאר";
     else { st="ירד"; why="לא נמצא/ת באזור ב-Arbox ולא הגיע/ה החודש – לבדיקה"; }
-    const j=injOf.get(n);
-    return {n,st,why,arb:arbKnown(n,DOLPHIN_BRANCH)!==false,inArea:inRoster(n)&&roster.find(p=>p.name===n).arb,f:j?j.f:"",t:j?j.t:"",inj:!!j};
+    const j=injOf.get(n), u=monUsers().find(x=>arbNames(x).includes(n)), ar=u?areaList(u.area).filter(Boolean):(inRoster(n)?[loc.name]:[]);
+    return {n,st,why,arb:arbKnown(n,DOLPHIN_BRANCH)!==false,inArea:inRoster(n)&&roster.find(p=>p.name===n).arb,ar:ar.join(", "),f:j?j.f:"",t:j?j.t:"",inj:!!j};
   }).sort((a,b)=>a.n.localeCompare(b.n,"he"));
   const M={ym,loc,rows,meta:srv.meta,hasPrev};
   monRender(ov,M);
@@ -6037,15 +6039,17 @@ function monRender(ov,M){
     ${M.hasPrev?"":`<p class="hint">💡 זה הדוח הראשון של האזור – כל מי שרשום ב-Arbox מסומן "נשאר". מתקנים ושולחים.</p>`}
     <div class="hint"><b>✓ ${cnt("נשאר")}</b> נשארים · <b>🆕 ${cnt("חדש")}</b> חדשים · <b>⬇️ ${cnt("ירד")}</b> ירדו${M.rows.some(r=>r.inj)?` · <b>🤕 ${M.rows.filter(r=>r.inj).length}</b> בפציעה`:""}</div>
     <p class="hint">🤕 = בפציעה: לוחצים ובוחרים מתאריך ועד תאריך (או "לא ידוע"). פציעה פתוחה עוברת לבד לחודש הבא.</p>
-    <div class="mon-list">${M.rows.map((r,i)=>`<div class="mon-row"><div class="mon-n">${esc(r.n)}${r.arb?"":` <span class="tag noarb">🚩 לא ב-Arbox</span>`}${r.why?`<small>${esc(r.why)}</small>`:""}</div>
+    <div class="mon-list">${M.rows.map((r,i)=>`<div class="mon-row"><div class="mon-n">${esc(r.n)}${r.arb?"":` <span class="tag noarb">🚩 לא ב-Arbox</span>`}<small class="mon-ar">📍 ${r.ar?esc(r.ar):"ללא אזור אימון"}</small>${r.why?`<small>${esc(r.why)}</small>`:""}</div>
       <div class="mon-b">${Object.keys(MON_ST).map(k=>`<button type="button" class="mon-s${r.st===k?" on":""}" data-i="${i}" data-s="${k}" title="${MON_ST[k]}">${MON_ST[k].split(" ")[0]}</button>`).join("")}<button type="button" class="mon-s mon-inj${r.inj?" on":""}" data-j="${i}" title="בפציעה">🤕</button></div>
       ${r.inj?`<div class="mon-injd"><label>🤕 מתאריך <input type="date" data-f="${i}" value="${monIso(r.f)}"></label><label>עד <input type="date" data-t="${i}" value="${r.t==="לא ידוע"?"":monIso(r.t)}"${r.t==="לא ידוע"?" disabled":""}></label><label class="mon-unk"><input type="checkbox" data-u="${i}"${r.t==="לא ידוע"?" checked":""}> לא ידוע</label></div>`:""}</div>`).join("")}</div>
     <label class="lbl" for="monAdd">➕ הוספת ספורטאי/ת חדש/ה</label>
     <div style="display:flex;gap:8px"><input type="text" id="monAdd" list="monAddL" placeholder="שם מ-Arbox או שם חדש" style="flex:1"><button type="button" class="btn" id="monAddB" style="width:auto">הוסף</button></div>
     <datalist id="monAddL">${allNames.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+    <label class="lbl" for="monType">סוג אימון</label><select id="monType" class="tsel">${monTypes().map(t=>`<option value="${esc(t)}"${t===(M.type||(M.meta&&M.meta.type)||"שחייה")?" selected":""}>${TYPE_ICON[t]||""} ${esc(t)}</option>`).join("")}</select>
     <label class="lbl" for="monC">כמה אימונים העברת ב${esc(monLabel(M.ym))}?</label><input type="number" id="monC" min="0" max="60" inputmode="numeric" value="${esc((M.meta&&M.meta.count)||"")}">
     <label class="lbl" for="monN">הערה (לא חובה)</label><input type="text" id="monN" maxlength="300" value="${esc((M.meta&&M.meta.note)||"")}">
     <button type="button" class="btn primary" id="monGo">📤 אשר ושלח למורן</button>`;
+  body.querySelector("#monType").onchange=e=>{ M.type=e.target.value; };
   const keep=()=>{ M.count=body.querySelector("#monC").value; M.note=body.querySelector("#monN").value; }, back=()=>{ monRender(ov,M); body.querySelector("#monC").value=M.count; body.querySelector("#monN").value=M.note; };
   body.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{ const r=M.rows[+b.dataset.j]; keep(); r.inj=!r.inj; if(r.inj&&!r.f){ r.f=monDmy(new Date()); r.t="לא ידוע"; } if(!r.inj){ r.f=""; r.t=""; } back(); });
   body.querySelectorAll("[data-f]").forEach(x=>x.onchange=()=>{ M.rows[+x.dataset.f].f=monDmyIso(x.value); });
@@ -6054,13 +6058,14 @@ function monRender(ov,M){
   body.querySelectorAll(".mon-s[data-s]").forEach(b=>b.onclick=()=>{ M.rows[+b.dataset.i].st=b.dataset.s; M.count=body.querySelector("#monC").value; M.note=body.querySelector("#monN").value; monRender(ov,M); if(M.count!=null) body.querySelector("#monC").value=M.count; if(M.note!=null) body.querySelector("#monN").value=M.note; });
   body.querySelector("#monAddB").onclick=()=>{ const n=body.querySelector("#monAdd").value.replace(/\s+/g," ").trim(); if(!n) return; if(M.rows.some(r=>r.n===n)){ showToast(n+" כבר ברשימה"); return; }
     M.count=body.querySelector("#monC").value; M.note=body.querySelector("#monN").value;
-    M.rows.push({n,st:"חדש",why:"נוסף/ה ידנית",arb:arbKnown(n,DOLPHIN_BRANCH)!==false,inArea:false}); monRender(ov,M); body.querySelector("#monC").value=M.count; body.querySelector("#monN").value=M.note; };
+    const u2=monUsers().find(x=>arbNames(x).includes(n));
+    M.rows.push({n,st:"חדש",why:"נוסף/ה ידנית",ar:u2?areaList(u2.area).filter(Boolean).join(", "):"",arb:arbKnown(n,DOLPHIN_BRANCH)!==false,inArea:false}); monRender(ov,M); body.querySelector("#monC").value=M.count; body.querySelector("#monN").value=M.note; };
   body.querySelector("#monGo").onclick=()=>monSend(ov,M);
 }
 function monText(M,count,note){
   const by=k=>M.rows.filter(r=>r.st===k);
   const st=by("נשאר"), nw=by("חדש"), out=by("ירד");
-  return [`*📅 דוח חודשי – ${M.loc.name}*`,`🗓️ ${monLabel(M.ym)}`,`👤 מאמן: ${monCoach()}`,count!==""?`🏊 אימונים שהועברו: ${count}`:"",
+  return [`*📅 דוח חודשי – ${M.loc.name}*`,`🗓️ ${monLabel(M.ym)}`,`👤 מאמן: ${monCoach()}`,`${TYPE_ICON[M.type||"שחייה"]||"🏊"} סוג אימון: ${M.type||"שחייה"}`,count!==""?`🏊 אימונים שהועברו: ${count}`:"",
     `✓ ממשיכים (${st.length}): ${st.map(r=>r.n+(r.arb?"":" 🚩")).join(", ")||"—"}`,
     nw.length?`\n🆕 *חדשים (${nw.length}):*\n${nw.map(r=>"• "+r.n+(r.arb?"":" – 🚩 לא ב-Arbox, צריך לפתוח כרטיס ומנוי")).join("\n")}`:"🆕 חדשים: אין",
     out.length?`\n⬇️ *ירדו (${out.length}):*\n${out.map(r=>"• "+r.n+(r.inArea?" – ⚠️ עדיין רשום/ה באזור ב-Arbox":"")).join("\n")}`:"⬇️ ירדו: אין",
@@ -6072,9 +6077,10 @@ async function monSend(ov,M){
   if(!M.rows.length){ showToast("אין ספורטאים בדוח"); return; }
   const noF=M.rows.find(r=>r.inj&&!r.f); if(noF){ showToast(`חסר תאריך תחילת פציעה ל${noF.n}`); return; }
   const badT=M.rows.find(r=>r.inj&&r.t&&r.t!=="לא ידוע"&&monIso(r.t)<monIso(r.f)); if(badT){ showToast(`תאריך סיום הפציעה של ${badT.n} לפני תאריך ההתחלה`); return; }
+  M.type=body.querySelector("#monType").value||"שחייה";
   b.disabled=true; b.textContent="שולח…";
   try{
-    await scriptCall({action:"monthlySave",month:M.ym,area:M.loc.name,branch:M.loc.branch,count,note,rows:M.rows.map(r=>({n:r.n,s:r.st,a:r.arb,f:r.inj?r.f:"",t:r.inj?(r.t||"לא ידוע"):""}))});
+    await scriptCall({action:"monthlySave",month:M.ym,area:M.loc.name,branch:M.loc.branch,type:M.type,count,note,rows:M.rows.map(r=>({n:r.n,s:r.st,a:r.arb,f:r.inj?r.f:"",t:r.inj?(r.t||"לא ידוע"):""}))});
     const t=monText(M,count,note);
     body.innerHTML=`<div class="rep-ok" style="padding:10px;border-radius:12px;background:color-mix(in srgb,#2e7d32 14%,var(--surface))">✓ הדוח של ${esc(M.loc.name)} ל${esc(monLabel(M.ym))} נשמר במערכת של מורן</div>
       <textarea id="monT" rows="12" style="width:100%;font:inherit;padding:10px;border-radius:12px">${esc(t)}</textarea>
