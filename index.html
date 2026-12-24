@@ -206,6 +206,7 @@ body.rep-open{overflow:hidden}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .tag.over{color:var(--danger);border-color:var(--danger)}
 .tag.unpaid{color:#9a6a00;border-color:#d9a400}
+.co-btn{width:100%;margin-top:8px;border:1.5px dashed #d32f2f;color:#d32f2f;background:color-mix(in srgb,#d32f2f 6%,var(--surface));font-weight:700}
 .tag.hold{color:#055a8c;background:#dff3fd;border-color:#7cc4ea;font-weight:700}
 .tag.hold,.tag.noarb{white-space:nowrap}
 .tag.noarb{color:#fff;background:#d32f2f;border-color:#d32f2f;font-weight:700}
@@ -916,6 +917,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="regbar" id="regBar"></div>
     <div class="hint done-note" id="doneNote" hidden></div>
     <ul class="roster" id="roster"></ul>
+    <button type="button" class="btn co-btn" id="coBtn" hidden>🚩 רק המאמן הגיע – אף ספורטאי לא הגיע</button>
     <form class="row trial" id="trialForm">
       <input type="text" id="trialName" placeholder="שם ספורטאי חדש שהגיע לניסיון" aria-label="שם ספורטאי לניסיון">
       <button class="btn" type="submit">+ הוסף</button>
@@ -943,7 +945,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 24/12/2026 · ❄️🚩 מנוי מוקפא ב-Arbox מסומן בנוכחות, בהודעה, בחריגים ובדוח החודשי</div>
+  <div class="ver">גרסה 24/12/2026 · 🚩 "רק המאמן הגיע" – דוח אימון עם 0 משתתפים</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -2098,14 +2100,16 @@ $("arbAddQ").addEventListener("input",arbAddRender);
 function updateCount(){
   $("cnt").textContent=selected.size;
   $("confirmBtn").disabled=!(selected.size||$("trialName").value.trim())||current==null;
+  if(selected.size||$("trialName").value.trim()) coachOnly="";
+  const cb=$("coBtn"); if(cb) cb.hidden=current==null||!!selected.size||!!$("trialName").value.trim()||isCamp()||isMerge()||coOn();
   syncResult();
 }
 // the list changed after the message was built → rebuild it, so nobody is left out of WhatsApp or the report
 let msgEdited=false, builtSig="";
-function listSig(){ return [current, BDAY.md+":"+BDAY.ids.size, trainingDate(), $("ttype").value, isCamp()?JSON.stringify(campDays())+campBranches.join(","):"", isMerge()?mergeLocs.join(","):"", ...[...selected].sort()].join("|"); }
+function listSig(){ return [coOn()?"CO":"", current, BDAY.md+":"+BDAY.ids.size, trainingDate(), $("ttype").value, isCamp()?JSON.stringify(campDays())+campBranches.join(","):"", isMerge()?mergeLocs.join(","):"", ...[...selected].sort()].join("|"); }
 function syncResult(){
   if($("resultCard").hidden||current==null) return;
-  if(!selected.size){ $("resultCard").hidden=true; return; }
+  if(!selected.size&&!coOn()){ $("resultCard").hidden=true; return; }
   if(listSig()===builtSig) return;          // nothing changed in the list → keep the report and the answer
   if(msgEdited){ $("staleNote").hidden=false; return; }
   buildResult(false);
@@ -2198,6 +2202,7 @@ $("shareBtn").onclick=async()=>{
 };
 function buildMessage(){
   const L=cfg.locations[current], loc=L.name+(L.branch?` (מרחב ${L.branch})`:"");
+  if(coOn()) return `*נוכחות אימון – ${loc}*\n📅 ${fmtDate(trainingDate())}\n${TYPE_ICON[$("ttype").value]||"🏅"} סוג אימון: ${$("ttype").value}\n👤 מאמן: ${coachName()}\n⏱️ זמן אימון מתוכנן: ${durWords(durHours())}${durHours()%1||durHours()>3?` (${durHours()} ש׳)`:""}\n\n🚩 *רק המאמן הגיע – אף ספורטאי לא הגיע לאימון*\n\n*סה״כ נכחו: 0 משתתפים*`;
   const chosen=allPeople().filter(p=>selected.has(p.name));
   const naOf=p=>{ const A=cfg.locations[areaOf(p)]||L; return !p.arbox&&noArb(p.name,A.name,A.branch,p.trial); }, nNa=isCamp()?0:chosen.filter(naOf).length;
   const line=(p,i)=>`${i+1}. ${overInfo(p)?"📍 ":""}${!isCamp()&&naOf(p)?"🚩 ":""}${holdOfP(p,trainingDate())?"❄️🚩 ":""}${p.name}${p.trial?" (ניסיון)":""}${!isCamp()&&naOf(p)?" – לבדיקת מורן: לא ב-Arbox":""}${(h=>h?" – "+holdTxt(h).replace("❄️ ","")+", לבדיקת מורן":"")(holdOfP(p,trainingDate()))}${p.dep?" "+depNote(p):""}${isBd(p)?" 🎂 יום הולדת שמח!":""}`;
@@ -2212,12 +2217,16 @@ function buildMessage(){
     return `*נוכחות מחנה אימונים – ${loc}*\n📅 ${fmtDate(days[0].iso)} – ${fmtDate(days[days.length-1].iso)}\n⛺ סוג אימון: ${CAMP}\n👤 מאמן: ${coachName()}\n⏱️ שעות לפי יום:\n${days.map(x=>`   • ${fmtDate(x.iso)}: ${x.dur} ש׳`).join("\n")}\n*סה״כ ${campTotal()} שעות ב-${days.length} ימים*\n\n${lines.join("\n")}\n\n${total}`; }
   return `*נוכחות אימון – ${loc}*\n📅 ${fmtDate(trainingDate())}\n${TYPE_ICON[$("ttype").value]||"🏅"} סוג אימון: ${$("ttype").value}\n👤 מאמן: ${coachName()}\n⏱️ זמן אימון מתוכנן: ${durWords(durHours())}${durHours()%1||durHours()>3?` (${durHours()} ש׳)`:""}\n\n${lines.join("\n")}\n\n${total}`;
 }
+// 🚩 "only the coach came": a report with 0 athletes – saved as ONE special row (name COACH_ONLY) so the training and the coach's hours count, never as an athlete (24/12/2026)
+const COACH_ONLY="🚩 רק המאמן הגיע";
+let coachOnly="";                                   // "place|date" while a 0-athletes report is being built
+const coOn=()=>!!coachOnly&&current!=null&&coachOnly===current+"|"+trainingDate()&&!selected.size&&!isCamp()&&!isMerge();
 let report=null, answer=null;   // answer: null = not asked yet for this report
 function scriptUrl(){ return (cfg.scriptUrl||DEFAULTS.scriptUrl||"").trim(); }
 function makeReport(){
   const L=cfg.locations[current];
   const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), date:dmyOf(trainingDate()), branch:L.branch||"", location:L.name,
-    type:$("ttype").value, coach:coachName(), duration:durHours(), people:allPeople().filter(p=>selected.has(p.name)).map(p=>({name:p.name,sub:(p.sub||"")+(p.dep?` · ${depNote(p)}`:"")+((h=>h?` · ${holdTxt(h)}`:"")(holdOfP(p,trainingDate()))),trial:!!p.trial}))};
+    type:$("ttype").value, coach:coachName(), duration:durHours(), people:coOn()?[{name:COACH_ONLY,sub:"",trial:false}]:allPeople().filter(p=>selected.has(p.name)).map(p=>({name:p.name,sub:(p.sub||"")+(p.dep?` · ${depNote(p)}`:"")+((h=>h?` · ${holdTxt(h)}`:"")(holdOfP(p,trainingDate()))),trial:!!p.trial}))};
   if(isMerge()){ const ch=allPeople().filter(p=>selected.has(p.name));
     r.parts=mergeLocs.map(i=>({location:cfg.locations[i].name,branch:cfg.locations[i].branch||"",people:r.people.filter((x,k)=>areaOf(ch[k])===i)})).filter(x=>x.people.length);
     r.location=mergeLocs.map(mergeName).join(" + "); r.branch=[...new Set(mergeLocs.map(i=>cfg.locations[i].branch||""))].join(", "); }
@@ -2399,6 +2408,13 @@ function mergeReports(r){   // one report per chosen place, each athlete under t
   return r.parts.map((x,i)=>{ const o=Object.assign({},r,{id:r.id+"-"+(i+1),location:x.location,branch:x.branch,people:x.people,campOf:r.id}); delete o.parts; delete o.partsPrev; delete o.replaces;
     const old=(r.partsPrev||[]).find(y=>y.location===x.location); if(old) o.replaces=old.id; return o; });
 }
+$("coBtn").onclick=()=>{
+  if(!coachName()){ $("coachSel").classList.add("missing"); showToast("בחר את שם המאמן מהרשימה (או \"הוספה ידנית\")"); $("coachSel").focus(); $("coachSel").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  if(!$("ttype").value){ $("ttype").classList.add("missing"); showToast("בחר סוג אימון"); $("ttype").focus(); $("ttype").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  const L=cfg.locations[current]; if(!L) return;
+  if(!confirm(`לשלוח דוח של ${L.name} (${fmtDate(trainingDate())}) עם 0 משתתפים – רק המאמן הגיע?`)) return;
+  coachOnly=current+"|"+trainingDate(); $("toast").hidden=true; updateCount(); buildResult(true);
+};
 $("confirmBtn").onclick=()=>{
   if(!coachName()){ $("coachSel").classList.add("missing"); showToast("בחר את שם המאמן מהרשימה (או \"הוספה ידנית\")"); $("coachSel").focus(); $("coachSel").scrollIntoView({behavior:"smooth",block:"center"}); return; }
   if(!$("ttype").value){ $("ttype").classList.add("missing"); showToast("בחר סוג אימון: שחייה, רכיבת כביש, רכיבת שטח, ריצה, משולב או מחנה אימונים"); $("ttype").focus(); $("ttype").scrollIntoView({behavior:"smooth",block:"center"}); return; }
@@ -2704,7 +2720,8 @@ async function repLoad(force){
       REP.log=h<0?[]:lr.slice(h+1).filter(r=>r[0]).map(r=>({id:r[0],date:g(r,"date"),key:ymdKey(g(r,"date")),week:g(r,"week"),branch:g(r,"branch"),loc:g(r,"loc"),
         type:g(r,"type"),coach:coachFix(g(r,"coach")),dur:parseFloat(g(r,"dur"))||0,name:normName(g(r,"name")),sub:g(r,"sub"),quota:+g(r,"quota")||0,
         trial:g(r,"trial")==="כן",over:g(r,"over")==="כן"}));
-      { const cnt={}; REP.log.slice().sort((a,b)=>a.key-b.key).forEach(r=>{ if(r.trial) return; const q=quotaOf(r.sub); if(!q) return;
+      REP.log.forEach(r=>{ if(r.name===COACH_ONLY) r.co=true; });   // 🚩 only the coach came – a training, not an athlete
+      { const cnt={}; REP.log.slice().sort((a,b)=>a.key-b.key).forEach(r=>{ if(r.trial||r.co) return; const q=quotaOf(r.sub); if(!q) return;
           const k=r.name+"|"+r.week; cnt[k]=(cnt[k]||0)+1; r.quota=q; if(cnt[k]>q) r.over=true; }); }
       // registration tabs of every place
       const first=await sheetGet(base+"&gid="+gid), tabs=new Map(), roster=[];
@@ -2848,7 +2865,7 @@ function openReport(id){
 }
 function fillExtra(){
   if(!REP.cur) return;
-  if(REP.cur.extra==="athlete"){ const names=[...new Set(REP.roster.map(p=>p.name).concat(REP.log.map(r=>r.name)))].sort((a,b)=>a.localeCompare(b,"he"));
+  if(REP.cur.extra==="athlete"){ const names=[...new Set(REP.roster.map(p=>p.name).concat(REP.log.filter(r=>!r.co).map(r=>r.name)))].sort((a,b)=>a.localeCompare(b,"he"));
     $("repAthList").innerHTML=names.map(n=>`<option value="${esc(n)}">`).join(""); }
   if(REP.cur.extra==="coach"){ const sel=$("repCoach"), keep=sel.value; const cs=[...new Set(REP.log.map(r=>r.coach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"he"));
     sel.innerHTML=cs.length?`<option value="*">כל המאמנים (${cs.length})</option>`+cs.map(c=>`<option>${esc(c)}</option>`).join(""):`<option value="">אין עדיין דיווחים</option>`;
@@ -2898,7 +2915,7 @@ function shBuild(r){
 }
 function shSharedOver(cn){
   const out=new Map(), SH=REP.sh; if(!SH) return out;
-  const cnt={}; REP.log.slice().sort((a,b)=>a.key-b.key).forEach(r=>{ if(r.trial) return; const n=cn(r.name), m=SH.member.get(n);
+  const cnt={}; REP.log.slice().sort((a,b)=>a.key-b.key).forEach(r=>{ if(r.trial||r.co) return; const n=cn(r.name), m=SH.member.get(n);
     if(!m||m.q!=="משותפת"||!m.on) return; const q=quotaOf(r.sub)||quotaOf((REP.roster.find(p=>p.name===n)||{}).sub); if(!q) return;
     const k=m.id+"|"+r.week; cnt[k]=cnt[k]||{n:0,who:new Set()}; cnt[k].n++; cnt[k].who.add(n);
     if(cnt[k].n>q) out.set(r.id+"|"+n,{n:cnt[k].n,q,k:Math.max(2,cnt[k].who.size)}); });
@@ -3004,7 +3021,10 @@ function trialPick(n){
 function repExceptions(){
   const noKY=!!($("excNoKY")&&$("excNoKY").checked), onlyKY=!!($("excOnlyKY")&&$("excOnlyKY").checked), showOk=!!($("excShowOk")&&$("excShowOk").checked);
   const SH=REP.sh, cn=n=>SH&&SH.alias.get(n)||n;    // "אג'דה" → אגדה אבו ראס (aliases in the shared-accounts tab)
-  const rows=inPeriod(REP.log).filter(r=>onlyKY?r.loc==="כוכב יאיר":(!noKY||r.loc!=="כוכב יאיר")).map(r=>cn(r.name)===r.name?r:Object.assign({},r,{name:cn(r.name),typed:r.name})), by=new Map();
+  const coRows=[...new Map(inPeriod(REP.log).filter(r=>r.co&&(onlyKY?r.loc==="כוכב יאיר":(!noKY||r.loc!=="כוכב יאיר"))).map(r=>[r.id,r])).values()].sort((a,b)=>a.key-b.key);
+  const coHtml=coRows.length?`<h2 class="rep-h2">🚩 אימונים בלי משתתפים – רק המאמן הגיע (${coRows.length})</h2><ul class="rc-list">${coRows.map(r=>`<li><span class="d">${dayName(r.date)} ${esc(r.date.slice(0,5))}</span> ${esc(r.loc)}${r.type?" · "+esc(r.type):""} · ${esc(r.coach||"")}</li>`).join("")}</ul>`:"";
+  const coRT=coRows.length?["",`*🚩 אימונים בלי משתתפים – רק המאמן הגיע (${coRows.length}):*`,...coRows.map(r=>`• ${r.date.slice(0,5)} ${r.loc}${r.type?" · "+r.type:""} · ${r.coach||""}`)]:[];
+  const rows=inPeriod(REP.log).filter(r=>!r.co).filter(r=>onlyKY?r.loc==="כוכב יאיר":(!noKY||r.loc!=="כוכב יאיר")).map(r=>cn(r.name)===r.name?r:Object.assign({},r,{name:cn(r.name),typed:r.name})), by=new Map();
   if(onlyKY) RT.push("(רק כוכב יאיר)"); else if(noKY) RT.push("(ללא כוכב יאיר)");
   const shOver=shSharedOver(cn);          // shared quota ("משותפת"): the account's athletes together against one membership
   const chk=SH?[...new Set(SH.rows.filter(x=>x.st==="לבדיקה"&&x.on).map(x=>x.id))]:[];
@@ -3035,17 +3055,18 @@ function repExceptions(){
   const cnt=k=>list.reduce((s,a)=>s+a.items.filter(i=>i.why.some(w=>w.k===k)).length,0);
   const warn=(chk.length?`<div class="rep-warn">⚠️ ${chk.length===1?"חשבון משותף אחד ממתין":chk.length+" חשבונות משותפים ממתינים"} לבדיקה – פתח את הדוח "🔗 חשבונות משותפים"</div>`:"")+(nOk&&!showOk?`<p class="hint">✓ ${nOk} חריגים שאושרו מוסתרים (סמן "הצג גם חריגים שאושרו")</p>`:"");
   if(chk.length) RT.push(`⚠️ ${chk.length} חשבונות משותפים ממתינים לבדיקה`);
-  if(!list.length){ RT.push("אין חריגים בתקופה הזו ✓"); return warn+`<div class="rep-empty">אין חריגים בתקופה הזו ✓</div>`; }
+  if(!list.length){ RT.push("אין חריגים בתקופה הזו ✓",...coRT); return warn+`<div class="rep-empty">אין חריגים בתקופה הזו ✓</div>`+coHtml; }
   RT.push(`${list.length} ספורטאים · ${cnt("over")} מעבר למכסה · ${cnt("unpaid")} לא כלול / לא רשום · ${cnt("trial")} ניסיון`+(cnt("noarb")?` · 🚩 ${cnt("noarb")} לא ב-Arbox`:"")+(cnt("hold")?` · ❄️🚩 ${cnt("hold")} בזמן הקפאה`:""));
   list.forEach(a=>{ const ph=phoneOf(a.name), br=[...a.branches].filter(Boolean);
     RT.push("",`*${a.name}*${ph?" – "+ph:""}${br.length?" (מרחב "+br.join(", ")+")":""}`);
     a.items.slice().sort((x,y)=>x.r.key-y.r.key).forEach(i=>RT.push(`• ${i.r.date.slice(0,5)} ${i.r.loc}${i.r.type?" · "+i.r.type:""} – ${i.why.map(w=>w.t).join(", ")}`)); });
+  RT.push(...coRT);
   return warn+`<div class="chips"><span class="chip">${list.length} ספורטאים</span><span class="chip red">${cnt("over")} מעבר למכסה</span><span class="chip amber">${cnt("unpaid")} לא כלול / לא רשום</span><span class="chip blue">${cnt("trial")} ניסיון</span>${cnt("noarb")?`<span class="chip red">🚩 ${cnt("noarb")} לא ב-Arbox</span>`:""}${cnt("hold")?`<span class="chip red">❄️🚩 ${cnt("hold")} בזמן הקפאה</span>`:""}${nOk?`<span class="chip">✓ ${nOk} אושרו</span>`:""}</div>`+
     list.map(a=>`<section class="rep-card"><div class="rc-head"><b>${esc(a.name)}</b><span>${telLink(phoneOf(a.name))}</span>${SH&&SH.admin?`<button type="button" class="btn exc-ok" data-n="${esc(a.name)}">✓ אשר חריג</button>`:""}</div>
       <div class="rc-sub">${[...a.branches].filter(Boolean).map(b=>"מרחב "+esc(b)).join(", ")}</div>
       <ul class="rc-list">${a.items.sort((x,y)=>x.r.key-y.r.key).map(i=>`<li><span class="d">${dayName(i.r.date)} ${esc(i.r.date.slice(0,5))}</span> ${esc(i.r.loc)}${i.r.type?" · "+esc(i.r.type):""}
         <div class="tags">${i.why.map(w=>`<span class="tag ${w.k}">${esc(w.t)}</span>`).join("")}</div></li>`).join("")}</ul></section>`).join("")+
-    `<p class="hint">"✓ אשר חריג" (מנהלים) – החריג לא יוצג עד התאריך שנבחר. חשבון משותף: כל ספורטאי נבדק מול המכסה שלו, אלא אם סומן "מכסה משותפת".</p><p class="hint">"🚩 לבדיקת מורן – לא ב-Arbox" – הספורטאי רשום רק בגיליון ולא נמצא ב-Arbox (חוץ מכוכב יאיר, שמנוהל במתנ״ס).</p><p class="hint">"לא כלול במנוי" – סוג האימון לא מופיע בטקסט המנוי (למשל מנוי שחייה שהגיע לריצה). "אין מנוי פעיל" – במנוי כתוב לא רשום / עזב / הקפאה. מנוי טריאתלון / תכנית אישית / מנוי בלי סוג – לא מסומן.</p>`;
+    `${coHtml}<p class="hint">"✓ אשר חריג" (מנהלים) – החריג לא יוצג עד התאריך שנבחר. חשבון משותף: כל ספורטאי נבדק מול המכסה שלו, אלא אם סומן "מכסה משותפת".</p><p class="hint">"🚩 לבדיקת מורן – לא ב-Arbox" – הספורטאי רשום רק בגיליון ולא נמצא ב-Arbox (חוץ מכוכב יאיר, שמנוהל במתנ״ס).</p><p class="hint">"לא כלול במנוי" – סוג האימון לא מופיע בטקסט המנוי (למשל מנוי שחייה שהגיע לריצה). "אין מנוי פעיל" – במנוי כתוב לא רשום / עזב / הקפאה. מנוי טריאתלון / תכנית אישית / מנוי בלי סוג – לא מסומן.</p>`;
 }
 
 // 2) attendance by branch – pie
@@ -3075,7 +3096,7 @@ function repPie(){
     const lr=rows.filter(r=>r.loc===l), ses=new Set(lr.map(r=>r.id)).size;
     if(!ses){ per.push(`<tr class="off"><td>${esc(l)}</td><td>0</td><td colspan="3">לא התקיים אימון – לא נספר</td></tr>`); return; }
     const reg=[], seen=new Set(); REP.roster.filter(p=>p.loc===l&&activeSub(p.sub)).forEach(p=>{ if(!seen.has(p.name)){ seen.add(p.name); reg.push(p); } });
-    const att=new Set(lr.map(r=>r.name));
+    const att=new Set(lr.filter(r=>!r.co).map(r=>r.name));
     const cn=reg.filter(p=>att.has(p.name)).length, ms=reg.filter(p=>!att.has(p.name));
     visitors+=[...att].filter(n=>!seen.has(n)).length;
     a+=cn; tot+=reg.length;
@@ -3177,8 +3198,8 @@ function repSession(){
   const S=ids.map(id=>{ const rs=rows.filter(r=>r.id===id); return {id,rs,r0:rs[0]}; });
   pickBox.hidden=S.length<2;
   if(!ids.includes(REP.sesId)) REP.sesId=ids[0];
-  pick.innerHTML=S.map(s=>`<option value="${esc(s.id)}">${esc([s.r0.type||"אימון",s.r0.coach,s.rs.length+" נוכחים"].filter(Boolean).join(" · "))}</option>`).join(""); pick.value=REP.sesId;
-  const {rs,r0}=S.find(s=>s.id===REP.sesId); REP.sesCoach=r0.coach||""; REP.sesRows=rs; REP.sesL=L; REP.sesDmy=dmy;
+  pick.innerHTML=S.map(s=>`<option value="${esc(s.id)}">${esc([s.r0.type||"אימון",s.r0.coach,s.rs.filter(r=>!r.co).length+" נוכחים"+(s.rs.some(r=>r.co)?" · 🚩 רק המאמן":"")].filter(Boolean).join(" · "))}</option>`).join(""); pick.value=REP.sesId;
+  const S0=S.find(s=>s.id===REP.sesId), r0=S0.r0, coS=S0.rs.some(r=>r.co), rs=S0.rs.filter(r=>!r.co); REP.sesCoach=r0.coach||""; REP.sesRows=rs; REP.sesL=L; REP.sesDmy=dmy;
   const reg=[], seen=new Set(); REP.roster.filter(p=>p.loc===L&&activeSub(p.sub)).forEach(p=>{ if(!seen.has(p.name)){ seen.add(p.name); reg.push(p); } });
   const att=rs.slice().sort((a,b)=>a.name.localeCompare(b.name,"he")).map(r=>{
     const ent=REP.roster.find(p=>p.name===r.name&&p.loc===L), tags=[];
@@ -3192,12 +3213,13 @@ function repSession(){
   const attNames=new Set(rs.map(r=>r.name)), came=reg.filter(p=>attNames.has(p.name)).length, miss=reg.filter(p=>!attNames.has(p.name));
   const trials=att.filter(a=>a.r.trial).length, exc=att.filter(a=>a.tags.some(t=>t.k!=="trial")).length;
   const info=[r0.type?`${TYPE_ICON[r0.type]||"🏅"} ${r0.type}`:"",r0.coach?`מאמן: ${r0.coach}`:"",r0.dur?durWords(r0.dur):"",loc.branch?`מרחב ${loc.branch}`:""].filter(Boolean);
+  if(coS) RT.push("🚩 רק המאמן הגיע – אף ספורטאי לא הגיע");
   RT.push(info.join(" · "),`✅ נכחו: ${rs.length}${trials?` (מהם ${trials} ניסיון)`:""} · הגיעו ${ofTxt(came,reg.length)} מהרשומים`,"",`*נכחו (${rs.length}):*`,
     ...att.map((a,i)=>`${i+1}. ${a.r.name}${a.tags.length?" – "+a.tags.map(t=>t.t).join(", "):""}`));
   if(miss.length) RT.push("",`*לא הגיעו (${miss.length}):*`,...miss.map((p,i)=>`${i+1}. ${p.name}${p.phone?" – "+p.phone:""}`));
   return `<section class="rep-card"><div class="rc-head"><b>${esc(r0.type||"אימון")} · ${esc(L)}</b><span>${esc(dayName(dmy))} ${esc(dmy)}</span></div>
       <div class="rc-sub">${info.map(esc).join(" · ")}</div>${sesCanEdit(r0)?`<button type="button" class="btn se-open" id="sesEdit">✎ עריכת הדוח</button>`:""}</section>
-    <div class="chips"><span class="chip">✅ ${rs.length} נכחו</span><span class="chip">הגיעו ${esc(ofTxt(came,reg.length))}</span>${trials?`<span class="chip blue">${trials} ניסיון</span>`:""}${exc?`<span class="chip amber">${exc} חריגים</span>`:""}${miss.length?`<span class="chip red">${miss.length} לא הגיעו</span>`:""}</div>
+    <div class="chips">${coS?`<span class="chip red">🚩 רק המאמן הגיע – 0 משתתפים</span>`:""}<span class="chip">✅ ${rs.length} נכחו</span><span class="chip">הגיעו ${esc(ofTxt(came,reg.length))}</span>${trials?`<span class="chip blue">${trials} ניסיון</span>`:""}${exc?`<span class="chip amber">${exc} חריגים</span>`:""}${miss.length?`<span class="chip red">${miss.length} לא הגיעו</span>`:""}</div>
     <h2 class="rep-h2">נכחו (${rs.length})</h2>
     <ul class="rc-list">${att.map(a=>`<li>${esc(a.r.name)} <span>${a.phone?telLink(a.phone):""}</span>${a.tags.length?`<div class="tags">${a.tags.map(t=>`<span class="tag ${t.k}">${esc(t.t)}</span>`).join("")}</div>`:""}</li>`).join("")}</ul>
     <h2 class="rep-h2">לא הגיעו (${miss.length})</h2>
@@ -3504,6 +3526,7 @@ function repCoach(){
   const c=$("repCoach").value; if(!c) return `<div class="rep-empty">אין עדיין דיווחים במערכת.</div>`;
   const all=c==="*", rows=inPeriod(REP.log).filter(r=>all||r.coach===c), ses=new Map();
   rows.forEach(r=>{ if(!ses.has(r.id)) ses.set(r.id,{r,n:0,t:0,of:regCount(r.loc)}); const x=ses.get(r.id);
+    if(r.co){ x.co=true; return; }   // 🚩 only the coach came: the training counts, nobody came
     if(!r.trial&&REP.roster.some(p=>p.loc===r.loc&&p.name===r.name&&activeSub(p.sub))) x.n++; else x.t++; });   // trial / not registered → not counted
   const list=[...ses.values()].sort((a,b)=>a.r.key-b.r.key);
   const hours=list.reduce((s,x)=>s+(x.r.dur||0),0), came=list.reduce((s,x)=>s+x.n,0), of=list.reduce((s,x)=>s+x.of,0);
@@ -3513,10 +3536,10 @@ function repCoach(){
   const byType={}; list.forEach(x=>{ const t=x.r.type||"לא צוין"; byType[t]=(byType[t]||0)+1; });
   RT.push(`מאמן: ${all?"כל המאמנים":c}`,`${list.length} אימונים · ${Math.round(hours*100)/100} שעות · הגיעו ${ofTxt(came,of)}`,Object.entries(byType).map(([t,n])=>`${t}: ${n}`).join(" · "));
   if(all) RT.push("",...Object.entries(per).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>`• ${k}: ${v.n} אימונים · ${Math.round(v.h*100)/100} שעות · הגיעו ${ofTxt(v.a,v.o)}`));
-  RT.push("","*האימונים:*",...list.map(x=>`• ${x.r.date.slice(0,5)}${all?" "+x.r.coach:""} · ${x.r.loc}${x.r.type?" · "+x.r.type:""} · ${x.r.dur?durWords(x.r.dur):"—"} · הגיעו ${ofTxt(x.n,x.of)}${x.t?` (+${x.t} ניסיון/לא רשום)`:""}`));
+  RT.push("","*האימונים:*",...list.map(x=>`• ${x.r.date.slice(0,5)}${all?" "+x.r.coach:""} · ${x.r.loc}${x.r.type?" · "+x.r.type:""} · ${x.r.dur?durWords(x.r.dur):"—"} · ${x.co?"🚩 רק המאמן הגיע":"הגיעו "+ofTxt(x.n,x.of)}${x.t?` (+${x.t} ניסיון/לא רשום)`:""}`));
   return `<div class="chips"><span class="chip">${list.length} אימונים</span><span class="chip">${Math.round(hours*100)/100} שעות</span><span class="chip">הגיעו ${ofTxt(came,of)}</span>${Object.entries(byType).map(([t,n])=>`<span class="chip blue">${esc(t)}: ${n}</span>`).join("")}</div>
     ${perHtml}<div class="tw"><table class="rtable hist"><thead><tr><th>תאריך</th>${all?"<th>מאמן</th>":""}<th>מקום · סוג</th><th>זמן</th><th>הגיעו</th><th><span class="sr">דוח אימון</span></th></tr></thead><tbody>
-    ${list.map(x=>`<tr><td><b>${esc(x.r.date.slice(0,5))}</b><small>${esc(dayName(x.r.date).replace("יום ",""))}</small></td>${all?`<td>${esc(x.r.coach)}</td>`:""}<td>${esc(x.r.loc)}<small>${esc(x.r.type||"—")}</small></td><td>${x.r.dur?esc(durWords(x.r.dur)):"—"}</td><td><b>${x.of?`${x.n}/${x.of}`:x.n}</b>${x.of?`<small>${Math.round(x.n/x.of*100)}%</small>`:""}${x.t?`<small>+${x.t} ניסיון</small>`:""}</td><td><button type="button" class="ses-go" data-loc="${esc(x.r.loc)}" data-key="${x.r.key}" data-id="${esc(x.r.id)}" aria-label="דוח אימון ${esc(x.r.loc)} ${esc(x.r.date.slice(0,5))}" title="פתח דוח אימון">📋</button></td></tr>`).join("")}</tbody></table></div>
+    ${list.map(x=>`<tr><td><b>${esc(x.r.date.slice(0,5))}</b><small>${esc(dayName(x.r.date).replace("יום ",""))}</small></td>${all?`<td>${esc(x.r.coach)}</td>`:""}<td>${esc(x.r.loc)}<small>${esc(x.r.type||"—")}</small></td><td>${x.r.dur?esc(durWords(x.r.dur)):"—"}</td><td>${x.co?`<span class="tag noarb">🚩 רק המאמן</span>`:""}<b>${x.of?`${x.n}/${x.of}`:x.n}</b>${x.of?`<small>${Math.round(x.n/x.of*100)}%</small>`:""}${x.t?`<small>+${x.t} ניסיון</small>`:""}</td><td><button type="button" class="ses-go" data-loc="${esc(x.r.loc)}" data-key="${x.r.key}" data-id="${esc(x.r.id)}" aria-label="דוח אימון ${esc(x.r.loc)} ${esc(x.r.date.slice(0,5))}" title="פתח דוח אימון">📋</button></td></tr>`).join("")}</tbody></table></div>
     <p class="hint">"הגיעו מתוך" = רק רשומים למקום (מ-Arbox; בכוכב יאיר – מהגיליון). מתאמנים בניסיון (או שלא רשומים למקום) לא נכנסים לחישוב – מוצגים בנפרד כ"+ ניסיון". "לא רשום" / "עזב" במנוי = לא נחשב רשום.</p>`;
 }
 
