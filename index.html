@@ -206,6 +206,7 @@ body.rep-open{overflow:hidden}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .tag.over{color:var(--danger);border-color:var(--danger)}
 .tag.unpaid{color:#9a6a00;border-color:#d9a400}
+.tag.hold{color:#055a8c;background:#dff3fd;border-color:#7cc4ea;font-weight:700}
 .tag.noarb{color:#fff;background:#d32f2f;border-color:#d32f2f;font-weight:700}
 .tag.trial{color:var(--accent);border-color:var(--accent)}
 .tag.arb{color:#fff;background:#2f6fdb;border-color:#2f6fdb;font-size:.66rem;padding:0 7px;letter-spacing:.02em}
@@ -941,7 +942,7 @@ document.body.classList.add((!_r||_r.role==="coach")&&_c&&_c.token?"coach-mode":
     <div class="sync" id="syncStatus" hidden></div>
 
   </section>
-  <div class="ver">גרסה 23/12/2026 · 📅 דוח חודשי פתוח גם לאבי דוידסון</div>
+  <div class="ver">גרסה 24/12/2026 · ❄️🚩 מנוי מוקפא ב-Arbox מסומן בנוכחות, בהודעה, בחריגים ובדוח החודשי</div>
   <div class="ver" dir="ltr">Coded by Tal Shalem</div>
 </div>
 
@@ -1762,6 +1763,15 @@ function noArb(name,loc,branch,trial){
   const br=branch!=null&&branch!==""?branch:((cfg.locations.find(l=>l.name===loc)||{}).branch||"");
   return arbKnown(name,br)===false;
 }
+// ❄️ memberships Moran put on hold in Arbox (server reads Arbox "membersOnHoldReport"; u.hold=[{from,to,mem,why}]) – 24/12/2026
+function holdOn(hs,iso){ return (hs||[]).find(h=>h.from<=iso&&(!h.to||iso<=h.to))||null; }
+function holdList(branch){ const src=ARBOX_SRC[branch]; return (src?(ARB.src&&ARB.src[src]&&ARB.src[src].users):ARB.lite)||[]; }
+function holdOfP(p,iso){ const id=String((p&&p.arbox)||""); if(!id) return null;
+  const L=id.startsWith("d")?((ARB.src&&ARB.src.dolphin&&ARB.src.dolphin.users)||[]):(ARB.lite||[]), u=L.find(x=>String(x.id)===id);
+  return u&&u.hold?holdOn(u.hold,iso||trainingDate()):null; }
+function holdByName(name,branch,iso){ const n=normName(name), u=holdList(branch).find(x=>x.hold&&arbNames(x).includes(n)); return u?holdOn(u.hold,iso):null; }
+const holdDmy=d=>d?`${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}`:"";
+const holdTxt=h=>`❄️ מנוי מוקפא${h&&h.to?` עד ${holdDmy(h.to)}`:""}`;   // (no "הקפא" in it – that word means "no subscription" in the sheet)
 async function arboxRoster(loc){
   const src=ARBOX_SRC[loc.branch];
   if(src){                                            // places of another Arbox account: only by its "איזור אימון" field
@@ -2014,7 +2024,9 @@ function renderRoster(){
       cb.checked?selected.add(p.name):selected.delete(p.name);
       paintOver(li,p); updateCount();
       const o=cb.checked&&overInfo(p);
-      if(o) showToast(`⚠ ${p.name} עבר/ה את המכסה השבועית – כבר הגיע/ה ${timesWords(o.n)} השבוע (${weekVisits(p.name).join(", ")}). מנוי: ${quotaWords(o.q)}.`);
+      const hk=cb.checked&&holdOfP(p,trainingDate());
+      if(hk) showToast(`❄️ ${p.name} – המנוי מוקפא ב-Arbox${hk.to?" עד "+holdDmy(hk.to):""}. הנוכחות תירשם ותסומן 🚩 לבדיקת מורן.`,true);
+      else if(o) showToast(`⚠ ${p.name} עבר/ה את המכסה השבועית – כבר הגיע/ה ${timesWords(o.n)} השבוע (${weekVisits(p.name).join(", ")}). מנוי: ${quotaWords(o.q)}.`);
     };
     const nm=document.createElement("span"); nm.className="nm"; nm.textContent=p.name;
     if(p.trial){const t=document.createElement("span");t.className="tag";t.textContent="ניסיון";nm.appendChild(t);}
@@ -2024,6 +2036,9 @@ function renderRoster(){
     if(p.guest){const t=document.createElement("span");t.className="tag guest";t.textContent="נוסף לאימון";nm.appendChild(t);}
     const L0=cfg.locations[areaOf(p)]||{}, na=!p.arbox&&!p.guest&&noArb(p.name,L0.name,L0.branch,p.trial);
     if(na){const t=document.createElement("span");t.className="tag noarb";t.textContent="🚩 לא ב-Arbox";t.title="בגיליון בלבד – לבדיקת מורן";nm.appendChild(t);}
+    const hz=holdOfP(p,trainingDate());
+    if(hz){const t=document.createElement("span");t.className="tag hold";t.textContent=`❄️ מוקפא${hz.to?" עד "+holdDmy(hz.to).slice(0,5):""}`;t.title=`המנוי מוקפא ב-Arbox ${holdDmy(hz.from)}${hz.to?"–"+holdDmy(hz.to):""}${hz.why?" ("+hz.why+")":""}`;nm.appendChild(t);
+      const f=document.createElement("span");f.className="tag noarb";f.textContent="🚩 לבדיקת מורן";nm.appendChild(f);}
     else if(p.sheet){const t=document.createElement("span");t.className="tag sh";t.textContent="גיליון";t.title="עדיין לא ב-Arbox – רשום/ה בלשונית C3US בגיליון";nm.appendChild(t);}
     if(p.arbox){const t=document.createElement("span");t.className="tag arb";t.textContent="Arbox";t.title="הפרטים נלקחו מ-Arbox";t.setAttribute("aria-label","מ-Arbox");nm.appendChild(t);}
     if(p.sub||p.arbNo){const s=document.createElement("div");s.className="sub";s.textContent=(p.sub||"")+(p.arbNo?(p.sub?" · ":"")+"⚠ אין מנוי פעיל ב-Arbox":"");nm.appendChild(s);}
@@ -2184,11 +2199,11 @@ function buildMessage(){
   const L=cfg.locations[current], loc=L.name+(L.branch?` (מרחב ${L.branch})`:"");
   const chosen=allPeople().filter(p=>selected.has(p.name));
   const naOf=p=>{ const A=cfg.locations[areaOf(p)]||L; return !p.arbox&&noArb(p.name,A.name,A.branch,p.trial); }, nNa=isCamp()?0:chosen.filter(naOf).length;
-  const line=(p,i)=>`${i+1}. ${overInfo(p)?"📍 ":""}${!isCamp()&&naOf(p)?"🚩 ":""}${p.name}${p.trial?" (ניסיון)":""}${!isCamp()&&naOf(p)?" – לבדיקת מורן: לא ב-Arbox":""}${p.dep?" "+depNote(p):""}${isBd(p)?" 🎂 יום הולדת שמח!":""}`;
-  const lines=chosen.map((p,i)=>`${i+1}. ${overInfo(p)?"📍 ":""}${!isCamp()&&naOf(p)?"🚩 ":""}${p.name}${p.trial?" (ניסיון)":""}${!isCamp()&&naOf(p)?" – לבדיקת מורן: לא ב-Arbox":""}${p.dep?" "+depNote(p):""}${isBd(p)?" 🎂 יום הולדת שמח!":""}`);
+  const line=(p,i)=>`${i+1}. ${overInfo(p)?"📍 ":""}${!isCamp()&&naOf(p)?"🚩 ":""}${holdOfP(p,trainingDate())?"❄️🚩 ":""}${p.name}${p.trial?" (ניסיון)":""}${!isCamp()&&naOf(p)?" – לבדיקת מורן: לא ב-Arbox":""}${(h=>h?" – "+holdTxt(h).replace("❄️ ","")+", לבדיקת מורן":"")(holdOfP(p,trainingDate()))}${p.dep?" "+depNote(p):""}${isBd(p)?" 🎂 יום הולדת שמח!":""}`;
+  const lines=chosen.map((p,i)=>`${i+1}. ${overInfo(p)?"📍 ":""}${!isCamp()&&naOf(p)?"🚩 ":""}${holdOfP(p,trainingDate())?"❄️🚩 ":""}${p.name}${p.trial?" (ניסיון)":""}${!isCamp()&&naOf(p)?" – לבדיקת מורן: לא ב-Arbox":""}${(h=>h?" – "+holdTxt(h).replace("❄️ ","")+", לבדיקת מורן":"")(holdOfP(p,trainingDate()))}${p.dep?" "+depNote(p):""}${isBd(p)?" 🎂 יום הולדת שמח!":""}`);
   const nTrial=chosen.filter(p=>p.trial).length;
   const nOver=chosen.filter(p=>overInfo(p)).length;
-  const total=`*סה״כ נכחו: ${chosen.length} משתתפים*`+(nTrial?`\n(מתוכם ${nTrial} באימון ניסיון)`:"")+(nOver?`\n📍 = עבר/ה את המכסה השבועית (${nOver})`:"")+(nNa?`\n🚩 = לבדיקת מורן – בגיליון בלבד, לא ב-Arbox (${nNa})`:"");
+  const total=`*סה״כ נכחו: ${chosen.length} משתתפים*`+(nTrial?`\n(מתוכם ${nTrial} באימון ניסיון)`:"")+(nOver?`\n📍 = עבר/ה את המכסה השבועית (${nOver})`:"")+(nNa?`\n🚩 = לבדיקת מורן – בגיליון בלבד, לא ב-Arbox (${nNa})`:"")+((k=>k?`\n❄️🚩 = הגיע/ה כשהמנוי מוקפא ב-Arbox – לבדיקת מורן (${k})`:"")(chosen.filter(p=>holdOfP(p,trainingDate())).length));
   if(isMerge()){ let k=0; const parts=mergeLocs.map(i=>({i,ps:chosen.filter(p=>areaOf(p)===i)})).filter(x=>x.ps.length);
     const body=parts.map(x=>`_${cfg.locations[x.i].name}:_\n`+x.ps.map(p=>line(p,k++)).join("\n")).join("\n\n");
     return `*נוכחות אימון משותף – ${mergeTitle()}*\n📅 ${fmtDate(trainingDate())}\n${TYPE_ICON[$("ttype").value]||"🏅"} סוג אימון: ${$("ttype").value}\n👤 מאמן: ${coachName()}\n⏱️ זמן אימון מתוכנן: ${durWords(durHours())}${durHours()%1||durHours()>3?` (${durHours()} ש׳)`:""}\n\n${body}\n\n${total}`; }
@@ -2201,7 +2216,7 @@ function scriptUrl(){ return (cfg.scriptUrl||DEFAULTS.scriptUrl||"").trim(); }
 function makeReport(){
   const L=cfg.locations[current];
   const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), date:dmyOf(trainingDate()), branch:L.branch||"", location:L.name,
-    type:$("ttype").value, coach:coachName(), duration:durHours(), people:allPeople().filter(p=>selected.has(p.name)).map(p=>({name:p.name,sub:(p.sub||"")+(p.dep?` · ${depNote(p)}`:""),trial:!!p.trial}))};
+    type:$("ttype").value, coach:coachName(), duration:durHours(), people:allPeople().filter(p=>selected.has(p.name)).map(p=>({name:p.name,sub:(p.sub||"")+(p.dep?` · ${depNote(p)}`:"")+((h=>h?` · ${holdTxt(h)}`:"")(holdOfP(p,trainingDate()))),trial:!!p.trial}))};
   if(isMerge()){ const ch=allPeople().filter(p=>selected.has(p.name));
     r.parts=mergeLocs.map(i=>({location:cfg.locations[i].name,branch:cfg.locations[i].branch||"",people:r.people.filter((x,k)=>areaOf(ch[k])===i)})).filter(x=>x.people.length);
     r.location=mergeLocs.map(mergeName).join(" + "); r.branch=[...new Set(mergeLocs.map(i=>cfg.locations[i].branch||""))].join(", "); }
@@ -3002,6 +3017,8 @@ function repExceptions(){
     if(mem&&mem.st==="לבדיקה"&&mem.on) why.push({k:"shared",t:"המנוי המשותף השתנה – ממתין לבדיקה"});
     if(r.typed) why.push({k:"note",t:`נרשם בשם "${r.typed}"`});
     if(noArb(r.name,r.loc,r.branch,r.trial)) why.push({k:"noarb",t:NOARB_TXT});
+    { const k=String(r.key||""), iso=k.length===8?`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6,8)}`:isoOfDmy(r.date), h=r.trial?null:holdByName(r.name,r.branch,iso);
+      if(h||/❄️ מנוי מוקפא/.test(r.sub||"")) why.push({k:"hold",t:`❄️🚩 הגיע/ה כשהמנוי מוקפא ב-Arbox${h?` (${holdDmy(h.from).slice(0,5)}–${h.to?holdDmy(h.to).slice(0,5):"?"})`:""} – לבדיקת מורן`}); }
     const ent=REP.roster.find(p=>p.name===r.name&&p.loc===r.loc);
     if(!r.trial&&!ent) why.push({k:"unpaid",t:`לא רשום ב${r.loc}`});
     else if(!r.trial&&(!activeSub(ent.sub)||!activeSub(r.sub))) why.push({k:"unpaid",t:`אין מנוי פעיל – "${activeSub(ent.sub)?r.sub:ent.sub}"`});
@@ -3018,11 +3035,11 @@ function repExceptions(){
   const warn=(chk.length?`<div class="rep-warn">⚠️ ${chk.length===1?"חשבון משותף אחד ממתין":chk.length+" חשבונות משותפים ממתינים"} לבדיקה – פתח את הדוח "🔗 חשבונות משותפים"</div>`:"")+(nOk&&!showOk?`<p class="hint">✓ ${nOk} חריגים שאושרו מוסתרים (סמן "הצג גם חריגים שאושרו")</p>`:"");
   if(chk.length) RT.push(`⚠️ ${chk.length} חשבונות משותפים ממתינים לבדיקה`);
   if(!list.length){ RT.push("אין חריגים בתקופה הזו ✓"); return warn+`<div class="rep-empty">אין חריגים בתקופה הזו ✓</div>`; }
-  RT.push(`${list.length} ספורטאים · ${cnt("over")} מעבר למכסה · ${cnt("unpaid")} לא כלול / לא רשום · ${cnt("trial")} ניסיון`+(cnt("noarb")?` · 🚩 ${cnt("noarb")} לא ב-Arbox`:""));
+  RT.push(`${list.length} ספורטאים · ${cnt("over")} מעבר למכסה · ${cnt("unpaid")} לא כלול / לא רשום · ${cnt("trial")} ניסיון`+(cnt("noarb")?` · 🚩 ${cnt("noarb")} לא ב-Arbox`:"")+(cnt("hold")?` · ❄️🚩 ${cnt("hold")} בזמן הקפאה`:""));
   list.forEach(a=>{ const ph=phoneOf(a.name), br=[...a.branches].filter(Boolean);
     RT.push("",`*${a.name}*${ph?" – "+ph:""}${br.length?" (מרחב "+br.join(", ")+")":""}`);
     a.items.slice().sort((x,y)=>x.r.key-y.r.key).forEach(i=>RT.push(`• ${i.r.date.slice(0,5)} ${i.r.loc}${i.r.type?" · "+i.r.type:""} – ${i.why.map(w=>w.t).join(", ")}`)); });
-  return warn+`<div class="chips"><span class="chip">${list.length} ספורטאים</span><span class="chip red">${cnt("over")} מעבר למכסה</span><span class="chip amber">${cnt("unpaid")} לא כלול / לא רשום</span><span class="chip blue">${cnt("trial")} ניסיון</span>${cnt("noarb")?`<span class="chip red">🚩 ${cnt("noarb")} לא ב-Arbox</span>`:""}${nOk?`<span class="chip">✓ ${nOk} אושרו</span>`:""}</div>`+
+  return warn+`<div class="chips"><span class="chip">${list.length} ספורטאים</span><span class="chip red">${cnt("over")} מעבר למכסה</span><span class="chip amber">${cnt("unpaid")} לא כלול / לא רשום</span><span class="chip blue">${cnt("trial")} ניסיון</span>${cnt("noarb")?`<span class="chip red">🚩 ${cnt("noarb")} לא ב-Arbox</span>`:""}${cnt("hold")?`<span class="chip red">❄️🚩 ${cnt("hold")} בזמן הקפאה</span>`:""}${nOk?`<span class="chip">✓ ${nOk} אושרו</span>`:""}</div>`+
     list.map(a=>`<section class="rep-card"><div class="rc-head"><b>${esc(a.name)}</b><span>${telLink(phoneOf(a.name))}</span>${SH&&SH.admin?`<button type="button" class="btn exc-ok" data-n="${esc(a.name)}">✓ אשר חריג</button>`:""}</div>
       <div class="rc-sub">${[...a.branches].filter(Boolean).map(b=>"מרחב "+esc(b)).join(", ")}</div>
       <ul class="rc-list">${a.items.sort((x,y)=>x.r.key-y.r.key).map(i=>`<li><span class="d">${dayName(i.r.date)} ${esc(i.r.date.slice(0,5))}</span> ${esc(i.r.loc)}${i.r.type?" · "+esc(i.r.type):""}
@@ -3166,6 +3183,7 @@ function repSession(){
     const ent=REP.roster.find(p=>p.name===r.name&&p.loc===L), tags=[];
     if(r.trial) tags.push({k:"trial",t:"ניסיון"});
     if(noArb(r.name,L,loc.branch,r.trial)) tags.push({k:"noarb",t:NOARB_TXT});
+    { const h=r.trial?null:holdByName(r.name,loc.branch,isoOfDmy(dmy)); if(h||/❄️ מנוי מוקפא/.test(r.sub||"")) tags.push({k:"noarb",t:`❄️🚩 מנוי מוקפא${h&&h.to?" עד "+holdDmy(h.to):""} – לבדיקת מורן`}); }
     if(r.over) tags.push({k:"over",t:`מעבר למכסה${r.quota?" ("+quotaWords(r.quota)+")":""}`});
     if(!r.trial&&!ent) tags.push({k:"unpaid",t:"לא רשום במקום"});
     else if(!r.trial&&!typeCovered(r.sub||(ent||{}).sub,r.type)) tags.push({k:"unpaid",t:`${r.type} לא כלול במנוי`});
@@ -6054,9 +6072,10 @@ async function monLoad(ov,ym,locs){
     if(r.why!==x.why&&x.why&&!r.why) r.why=x.why;
     r.areas.push(P.loc.name); r.inArea=r.inArea||x.inArea; r.inRoster=r.inRoster||x.inRoster; r.j=r.j||x.j;
   }));
+  const mA=ym+"-01", mB=ym+"-31", hOf=u=>u&&u.hold?u.hold.find(h=>h.from<=mB&&(!h.to||h.to>=mA))||null:null;   // a hold that touches the month
   const rows=[...by.values()].map(r=>{ const u=monUsers().find(x=>arbNames(x).includes(r.n)), ar=u?areaList(u.area).filter(Boolean):(r.inRoster?r.areas:[]);
     if(r.st==="ניסיון") return {n:r.n,st:"ניסיון",trial:true,ph:r.ph||"לא ידוע",areas:r.areas,arb:false,ar:"",pay:"ok",why:""};
-    return {n:r.n,st:r.st,why:r.why,areas:r.areas,arb:arbKnown(r.n,DOLPHIN_BRANCH)!==false,inArea:r.inArea,ar:ar.join(", "),pay:monPay(r.n),f:r.j?r.j.f:"",t:r.j?r.j.t:"",inj:!!r.j}; })
+    return {n:r.n,st:r.st,why:r.why,areas:r.areas,arb:arbKnown(r.n,DOLPHIN_BRANCH)!==false,inArea:r.inArea,ar:ar.join(", "),pay:monPay(r.n),hold:hOf(u),f:r.j?r.j.f:"",t:r.j?r.j.t:"",inj:!!r.j}; })
     .sort((a,b)=>a.n.localeCompare(b.n,"he"));
   const sent=parts.filter(P=>P.meta);
   const M={ym,locs,loc:{name:locs.map(l=>l.name).join(", "),branch:locs[0].branch},rows,meta:sent.length?Object.assign({},sent[0].meta,{areas:sent.map(P=>P.loc.name)}):null,hasPrev:parts.some(P=>P.hasPrev)};
@@ -6070,7 +6089,7 @@ function monRender(ov,M){
     ${M.hasPrev?"":`<p class="hint">💡 זה הדוח הראשון של האזור – כל מי שרשום ב-Arbox מסומן "נשאר". מתקנים ושולחים.</p>`}
     <div class="hint"><b>✓ ${cnt("נשאר")}</b> נשארים · <b>🆕 ${cnt("חדש")}</b> חדשים · <b>⬇️ ${cnt("ירד")}</b> ירדו${M.rows.some(r=>r.inj)?` · <b>🤕 ${M.rows.filter(r=>r.inj).length}</b> בפציעה`:""}${cnt("ניסיון")?` · <b>🧪 ${cnt("ניסיון")}</b> ניסיון`:""}</div>
     <p class="hint">🤕 = בפציעה: לוחצים ובוחרים מתאריך ועד תאריך (או "לא ידוע"). פציעה פתוחה עוברת לבד לחודש הבא.</p>
-    <div class="mon-list">${M.rows.map((r,i)=>r.trial?`<div class="mon-row mon-tr"><div class="mon-n">${esc(r.n)} <span class="tag mon-trt">🧪 ניסיון</span><small>📞 ${r.ph&&r.ph!=="לא ידוע"?`<span dir="ltr">${esc(r.ph)}</span>`:"טלפון לא ידוע"}${M.locs.length>1?` · 📍 ${esc(r.areas.join(", "))}`:""}</small></div><div class="mon-b"><button type="button" class="mon-s" data-del="${i}" title="הסר">✕</button></div></div>`:`<div class="mon-row${r.pay&&r.pay!=="ok"?" mon-bad":""}"><div class="mon-n">${esc(r.n)}${r.pay&&r.pay!=="ok"?`<small class="mon-warn">⚠️ ${MON_PAY[r.pay]} – לבדוק עם מורן, לא במערכת</small>`:(r.arb?"":` <span class="tag noarb">🚩 לא ב-Arbox</span>`)}<small class="mon-ar">📍 ${r.ar?esc(r.ar):"ללא אזור אימון"}</small>${r.why?`<small>${esc(r.why)}</small>`:""}</div>
+    <div class="mon-list">${M.rows.map((r,i)=>r.trial?`<div class="mon-row mon-tr"><div class="mon-n">${esc(r.n)} <span class="tag mon-trt">🧪 ניסיון</span><small>📞 ${r.ph&&r.ph!=="לא ידוע"?`<span dir="ltr">${esc(r.ph)}</span>`:"טלפון לא ידוע"}${M.locs.length>1?` · 📍 ${esc(r.areas.join(", "))}`:""}</small></div><div class="mon-b"><button type="button" class="mon-s" data-del="${i}" title="הסר">✕</button></div></div>`:`<div class="mon-row${r.pay&&r.pay!=="ok"?" mon-bad":""}"><div class="mon-n">${esc(r.n)}${r.pay&&r.pay!=="ok"?`<small class="mon-warn">⚠️ ${MON_PAY[r.pay]} – לבדוק עם מורן, לא במערכת</small>`:(r.arb?"":` <span class="tag noarb">🚩 לא ב-Arbox</span>`)}${r.hold?` <span class="tag hold">❄️ מוקפא ${esc(holdDmy(r.hold.from).slice(0,5))}–${r.hold.to?esc(holdDmy(r.hold.to).slice(0,5)):"?"}</span> <span class="tag noarb">🚩 לבדיקת מורן</span>`:""}<small class="mon-ar">📍 ${r.ar?esc(r.ar):"ללא אזור אימון"}</small>${r.why?`<small>${esc(r.why)}</small>`:""}</div>
       <div class="mon-b">${Object.keys(MON_ST).map(k=>`<button type="button" class="mon-s${r.st===k?" on":""}" data-i="${i}" data-s="${k}" title="${MON_ST[k]}">${MON_ST[k].split(" ")[0]}</button>`).join("")}<button type="button" class="mon-s mon-inj${r.inj?" on":""}" data-j="${i}" title="בפציעה">🤕</button></div>
       ${r.inj?`<div class="mon-injd"><label>🤕 מתאריך <input type="date" data-f="${i}" value="${monIso(r.f)}"></label><label>עד <input type="date" data-t="${i}" value="${r.t==="לא ידוע"?"":monIso(r.t)}"${r.t==="לא ידוע"?" disabled":""}></label><label class="mon-unk"><input type="checkbox" data-u="${i}"${r.t==="לא ידוע"?" checked":""}> לא ידוע</label></div>`:""}</div>`).join("")}</div>
     <label class="lbl" for="monAdd">➕ הוספת ספורטאי/ת חדש/ה</label>
@@ -6114,6 +6133,7 @@ function monText(M,count,note){
     nw.length?`\n🆕 *חדשים (${nw.length}):*\n${nw.map(r=>"• "+r.n+(r.arb?"":" – 🚩 לא ב-Arbox, צריך לפתוח כרטיס ומנוי")).join("\n")}`:"🆕 חדשים: אין",
     out.length?`\n⬇️ *ירדו (${out.length}):*\n${out.map(r=>"• "+r.n+(r.inArea?" – ⚠️ עדיין רשום/ה באזור ב-Arbox":"")).join("\n")}`:"⬇️ ירדו: אין",
     M.rows.some(r=>r.pay&&r.pay!=="ok"&&r.st!=="ירד")?`\n⚠️ *לבדיקה עם מורן – לא במערכת (${M.rows.filter(r=>r.pay&&r.pay!=="ok"&&r.st!=="ירד").length}):*\n${M.rows.filter(r=>r.pay&&r.pay!=="ok"&&r.st!=="ירד").map(r=>`• ${r.n} – ${MON_PAY[r.pay]}`).join("\n")}`:"",
+    M.rows.some(r=>r.hold)?`\n❄️🚩 *מנוי מוקפא ב-Arbox – לבדיקת מורן (${M.rows.filter(r=>r.hold).length}):*\n${M.rows.filter(r=>r.hold).map(r=>`• ${r.n} – ${holdDmy(r.hold.from)} עד ${r.hold.to?holdDmy(r.hold.to):"לא ידוע"}`).join("\n")}`:"",
     by("ניסיון").length?`\n🧪 *הגיעו לניסיון (${by("ניסיון").length}):*\n${by("ניסיון").map(r=>`• ${r.n} – ${r.ph&&r.ph!=="לא ידוע"?"📞 "+r.ph:"טלפון לא ידוע"}`).join("\n")}`:"",
     M.rows.some(r=>r.inj&&r.f)?`\n🤕 *בפציעה (${M.rows.filter(r=>r.inj&&r.f).length}):*\n${M.rows.filter(r=>r.inj&&r.f).map(r=>`• ${r.n} – מ-${r.f} עד ${r.t||"לא ידוע"}`).join("\n")}`:"",
     note?`\n📝 ${note}`:""].filter(Boolean).join("\n");
